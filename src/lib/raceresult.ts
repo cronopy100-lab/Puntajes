@@ -1,9 +1,19 @@
 import { assertEventId } from "./event-id";
 import { SAMPLE_CONTESTS, SAMPLE_EVENT_NAME, SAMPLE_ROWS } from "./mock";
+import { contestKey } from "./scoring";
 import type { Contest, RankingRow } from "./types";
 
 const FETCH_MS = 18_000;
 const POINT_FIELD_RE = /punt|point|score|pts|puntos/i;
+
+type PublishList = {
+  Name?: string;
+  Mode?: string;
+  Contest?: string;
+  Live?: number;
+  Format?: string;
+  ID?: string;
+};
 
 type PublishConfig = {
   key: string;
@@ -11,14 +21,23 @@ type PublishConfig = {
   eventname: string;
   server?: string;
   EventOver?: boolean;
-  Tab?: { Config?: { Lists?: Array<{ Name?: string; Mode?: string; Contest?: string }> } };
-  TabConfig?: { Lists?: Array<{ Name?: string; Mode?: string; Contest?: string }> };
+  Tab?: {
+    Label?: string;
+    URLName?: string;
+    Type?: string;
+    Config?: { Lists?: PublishList[] };
+  };
+  TabConfig?: { Lists?: PublishList[] };
 };
+
+/** Siempre Resultados — nunca la pestaña Live / En vivo. */
+const RESULTS_PAGE = "results";
 
 type ListPayload = {
   DataFields?: string[];
   data?: Record<string, unknown[]> | unknown[];
   list?: { ListName?: string };
+  groupFilters?: Array<{ Values?: string[] }>;
 };
 
 export type LoadedEvent = {
@@ -85,10 +104,37 @@ async function getJson(url: string, init: RequestInit = {}): Promise<unknown> {
   return body;
 }
 
+function isLiveyListName(name: string): boolean {
+  return /\b(live|en\s*vivo|clasificaci[oó]n|timing)\b/i.test(name);
+}
+
+function isResultsListName(name: string): boolean {
+  return /\b(resultados?|competencia|manga|final|carrera|oficial)\b/i.test(name);
+}
+
+/**
+ * Elige una lista de la pestaña Resultados.
+ * Prioriza nombres de competencia/manga/resultados y evita clasificaciones live
+ * cuando hay alternativa en la misma pestaña.
+ */
 function pickListName(config: PublishConfig): string {
-  const lists = config.Tab?.Config?.Lists ?? config.TabConfig?.Lists ?? [];
-  const live = lists.find((item) => !item.Mode && item.Name);
-  return live?.Name || lists[0]?.Name || "EN VIVO WEB";
+  const lists = (config.Tab?.Config?.Lists ?? config.TabConfig?.Lists ?? []).filter(
+    (item) => Boolean(item.Name),
+  );
+  const unlocked = lists.filter((item) => !item.Mode);
+  const pool = unlocked.length > 0 ? unlocked : lists;
+  if (pool.length === 0) return "";
+
+  const ranked = [...pool].sort((a, b) => {
+    const nameA = a.Name || "";
+    const nameB = b.Name || "";
+    const score = (name: string) =>
+      (isResultsListName(name) ? 0 : 2) + (isLiveyListName(name) ? 3 : 0);
+    const diff = score(nameA) - score(nameB);
+    if (diff !== 0) return diff;
+    return nameA.localeCompare(nameB, "es");
+  });
+  return ranked[0]?.Name || "";
 }
 
 function contestsFromConfig(config: PublishConfig): Contest[] {
@@ -106,18 +152,41 @@ function indexOf(fields: string[], ...names: string[]): number {
   return -1;
 }
 
+function findField(fields: string[], exact: string[], patterns: RegExp[]): number {
+  const exactHit = indexOf(fields, ...exact);
+  if (exactHit >= 0) return exactHit;
+  return fields.findIndex((field) => patterns.some((re) => re.test(field)));
+}
+
 function cell(row: unknown[], i: number): string {
   if (i < 0 || i >= row.length || row[i] == null) return "";
   return String(row[i]).replace(/\[img:[^\]]+\]/g, "").trim();
 }
 
-function parseGroupKey(key: string): { contestId: string; name: string } {
+/**
+ * Race Result list groups look like `#2_MX 1`. The numeric prefix is the
+ * group-filter index, NOT `config.contests` id. Always trust the name.
+ */
+export function parseGroupKey(key: string): { groupIndex: string; name: string } {
   const match = key.match(/^#(\d+)_(.*)$/);
-  if (match) return { contestId: match[1], name: match[2] };
-  return { contestId: key.replace(/^#/, ""), name: key };
+  if (match) return { groupIndex: match[1], name: match[2].trim() };
+  const stripped = key.replace(/^#/, "").trim();
+  return { groupIndex: "", name: stripped };
 }
 
-function rowsFromList(payload: ListPayload): Record<string, RankingRow[]> {
+function contestIdByName(contests: Contest[]): Map<string, Contest> {
+  const map = new Map<string, Contest>();
+  for (const contest of contests) {
+    const key = contestKey(contest.name, contest.id);
+    if (key && !map.has(key)) map.set(key, contest);
+  }
+  return map;
+}
+
+function rowsFromList(
+  payload: ListPayload,
+  contests: Contest[],
+): { rowsByContest: Record<string, RankingRow[]>; groupNames: string[] } {
   const fields = payload.DataFields ?? [];
   const iBib = indexOf(fields, "BIB", "Bib");
   const iId = indexOf(fields, "ID");
@@ -127,12 +196,26 @@ function rowsFromList(payload: ListPayload): Record<string, RankingRow[]> {
   const iBike = indexOf(fields, "Marca", "Bike", "Moto");
   const iCity = indexOf(fields, "CITY", "City");
   const iClub = indexOf(fields, "CLUB", "Club");
-  const iLaps = indexOf(fields, "Número", "Laps", "LAP");
-  const iTime = indexOf(fields, "SELECTORTIMETEXT", "TIME1", "ChipTime", "Time");
+  const iLaps = findField(
+    fields,
+    ["Número", "Laps", "LAP", "MANGA1_NUM", "Num.V"],
+    [/^MANGA\d+_NUM$/i, /^NUM(\.V|VUELTA)?$/i],
+  );
+  const iTime = findField(
+    fields,
+    ["SELECTORTIMETEXT", "MANGA1_TOTAL", "TIME1", "ChipTime", "Time"],
+    [/^MANGA\d+_TOTAL$/i, /TIMETEXT/i, /TOTAL/i],
+  );
   const iGap = fields.findIndex((f) => /gap|dif/i.test(f) || f.startsWith("if("));
-  const iBest = indexOf(fields, "VueltaMin", "BestLap");
+  const iBest = findField(
+    fields,
+    ["VueltaMin", "BestLap", "MANGA1_MIN"],
+    [/^MANGA\d+_MIN$/i, /BestLap|VueltaMin|ULTMV/i],
+  );
 
+  const byName = contestIdByName(contests);
   const grouped: Record<string, RankingRow[]> = {};
+  const groupNames: string[] = [];
   const data = payload.data;
   const entries: Array<[string, unknown[]]> = [];
   if (Array.isArray(data)) {
@@ -144,7 +227,18 @@ function rowsFromList(payload: ListPayload): Record<string, RankingRow[]> {
   }
 
   for (const [key, list] of entries) {
-    const { contestId } = parseGroupKey(key);
+    const { groupIndex, name } = parseGroupKey(key);
+    const matched = byName.get(contestKey(name)) ?? null;
+    // Prefer Race Result contest id from config (by name). Never use the
+    // list group-filter index as contest id — it diverges on many events.
+    const contestId = matched?.id || (groupIndex && /^\d{1,8}$/.test(groupIndex) ? groupIndex : "");
+    if (!contestId) continue;
+    if (!matched && name) {
+      contests.push({ id: contestId, name });
+      byName.set(contestKey(name, contestId), { id: contestId, name });
+    }
+    groupNames.push(matched?.name || name || contestId);
+
     const rows: RankingRow[] = [];
     for (const raw of list) {
       if (!Array.isArray(raw)) continue;
@@ -175,7 +269,30 @@ function rowsFromList(payload: ListPayload): Record<string, RankingRow[]> {
     }
     grouped[contestId] = rows;
   }
-  return grouped;
+  return { rowsByContest: grouped, groupNames };
+}
+
+function orderContests(
+  contests: Contest[],
+  rowsByContest: Record<string, RankingRow[]>,
+  groupOrder: string[],
+): Contest[] {
+  const withRows = contests.filter((contest) => (rowsByContest[contest.id]?.length ?? 0) > 0);
+  const pool = withRows.length > 0 ? withRows : contests;
+  if (groupOrder.length === 0) {
+    return [...pool].sort(
+      (a, b) => Number(a.id) - Number(b.id) || a.name.localeCompare(b.name, "es"),
+    );
+  }
+  const order = new Map(groupOrder.map((name, index) => [contestKey(name), index]));
+  return [...pool].sort((a, b) => {
+    const ai = order.get(contestKey(a.name, a.id));
+    const bi = order.get(contestKey(b.name, b.id));
+    if (ai != null && bi != null && ai !== bi) return ai - bi;
+    if (ai != null) return -1;
+    if (bi != null) return 1;
+    return a.name.localeCompare(b.name, "es");
+  });
 }
 
 function sampleEvent(eventId: string, reason: string): LoadedEvent {
@@ -198,36 +315,49 @@ function sampleEvent(eventId: string, reason: string): LoadedEvent {
 export async function loadPublishedEvent(eventId: string): Promise<LoadedEvent> {
   const id = assertEventId(eventId);
   try {
+    // Siempre pestaña Resultados (`/results/config`). Nunca `/live/config`.
     const config = (await getJson(
-      `https://my.raceresult.com/${id}/results/config?lang=es`,
+      `https://my.raceresult.com/${id}/${RESULTS_PAGE}/config?lang=es`,
     )) as PublishConfig;
     if (!config?.key || !config.contests) {
       return sampleEvent(id, "La configuración pública del evento no trajo listas.");
     }
+    const tabUrl = (config.Tab?.URLName || RESULTS_PAGE).toLowerCase();
+    if (tabUrl === "live") {
+      return sampleEvent(
+        id,
+        "Race Result devolvió la pestaña Live; Puntajes solo importa Resultados.",
+      );
+    }
     const host = rrHost(config.server);
     const listName = pickListName(config);
-    const params = new URLSearchParams({
-      key: config.key,
-      listname: listName,
-      page: "results",
-      contest: "0",
-      r: "all",
-      l: "0",
-      f: "",
-    });
+    if (!listName) {
+      return sampleEvent(id, "La pestaña Resultados no tiene listas públicas.");
+    }
+    // `f` must be present (even empty). Omitting it makes RR return only the
+    // first group-filter value instead of every category.
+    const params = new URLSearchParams();
+    params.set("key", config.key);
+    params.set("listname", listName);
+    params.set("page", RESULTS_PAGE);
+    params.set("contest", "0");
+    params.set("r", "all");
+    params.set("l", "0");
+    params.set("f", "");
     const payload = (await getJson(
-      `https://${host}/${id}/results/list?${params.toString()}`,
+      `https://${host}/${id}/${RESULTS_PAGE}/list?${params.toString()}`,
     )) as ListPayload;
-    const rowsByContest = rowsFromList(payload);
-    const contests = contestsFromConfig(config).filter(
-      (contest) => (rowsByContest[contest.id]?.length ?? 0) > 0 || Object.keys(rowsByContest).length === 0,
-    );
-    const visible = contests.length > 0 ? contests : contestsFromConfig(config);
+    const configured = contestsFromConfig(config);
+    const { rowsByContest, groupNames } = rowsFromList(payload, configured);
+    const filterOrder =
+      payload.groupFilters?.flatMap((filter) => filter.Values ?? [])?.filter(Boolean) ?? [];
+    const orderHints = filterOrder.length > 0 ? filterOrder : groupNames;
+    const visible = orderContests(configured, rowsByContest, orderHints);
     return {
       eventId: id,
       eventName: config.eventname || `Evento ${id}`,
       server: host,
-      contests: visible,
+      contests: visible.length > 0 ? visible : configured,
       listName: payload.list?.ListName || listName,
       eventOver: Boolean(config.EventOver),
       sample: false,
