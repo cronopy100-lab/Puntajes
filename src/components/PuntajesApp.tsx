@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BrandLogosPanel } from "@/components/BrandLogosPanel";
 import { BrandMark } from "@/components/BrandMark";
 import { ChampionshipStandings } from "@/components/ChampionshipStandings";
 import { GraphicsPanel } from "@/components/GraphicsPanel";
@@ -169,7 +170,7 @@ function RiderCard({
                 if (photoData) await onSaveMedia(row, { photoData });
               }}
             >
-              {row.photoData ? "Cambiar foto" : "Subir foto"}
+              {row.photoData ? "Cambiar foto del piloto" : "Subir foto del piloto"}
             </button>
             <select
               value={row.brandId || "otro"}
@@ -183,16 +184,6 @@ function RiderCard({
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className="text-sm text-[var(--muted)] hover:text-[var(--accent)]"
-              onClick={async () => {
-                const logoData = await pickImage();
-                if (logoData) await onSaveMedia(row, { logoData });
-              }}
-            >
-              Logo
-            </button>
           </div>
         </div>
       </div>
@@ -216,6 +207,8 @@ export function PuntajesApp() {
   const [simulated, setSimulated] = useState(false);
   const [graphics, setGraphics] = useState<GraphicSettings>(() => defaultGraphics("", "", null));
   const [standingsTick, setStandingsTick] = useState(0);
+  const [logoByBrand, setLogoByBrand] = useState<Record<string, string>>({});
+  const [mediaBusy, setMediaBusy] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const blockId = activeBlock?.id ?? null;
   const blockEvents = activeBlock?.events ?? [];
@@ -224,6 +217,10 @@ export function PuntajesApp() {
   const roundCount = parseOptionalInt(roundCountInput);
   const roundNumber = parseOptionalInt(roundNumberInput);
   const contestName = data?.contests.find((c) => c.id === contestId)?.name ?? "";
+  const usedBrandIds = useMemo(
+    () => [...new Set(rows.map((row) => row.brandId).filter((id): id is string => Boolean(id)))],
+    [rows],
+  );
 
   const applyRows = useCallback((body: RankingResponse) => {
     setData(body);
@@ -239,6 +236,13 @@ export function PuntajesApp() {
         dirty: false,
       })),
     );
+    setLogoByBrand((prev) => {
+      const next = { ...prev };
+      for (const row of body.rows) {
+        if (row.brandId && row.logoData) next[row.brandId] = row.logoData;
+      }
+      return next;
+    });
   }, []);
 
   const load = useCallback(
@@ -461,18 +465,8 @@ export function PuntajesApp() {
     row: DraftRow,
     patch: { photoData?: string | null; brandId?: string | null; logoData?: string | null },
   ) {
-    setRows((current) =>
-      current.map((item) =>
-        item.bib === row.bib
-          ? {
-              ...item,
-              photoData: patch.photoData !== undefined ? patch.photoData : item.photoData,
-              brandId: patch.brandId !== undefined ? patch.brandId : item.brandId,
-              logoData: patch.logoData !== undefined ? patch.logoData : item.logoData,
-            }
-          : item,
-      ),
-    );
+    setMediaBusy(true);
+    setError(null);
     try {
       const response = await fetch(`/api/events/${eventId}/riders/media`, {
         method: "POST",
@@ -485,10 +479,79 @@ export function PuntajesApp() {
           ...patch,
         }),
       });
-      const body = (await response.json()) as { error?: string };
+      const body = (await response.json()) as {
+        error?: string;
+        brandId?: string | null;
+        logoData?: string | null;
+        photoData?: string | null;
+      };
       if (!response.ok) throw new Error(body.error || "No se pudo guardar la foto o el logo");
+
+      const nextBrand = body.brandId ?? patch.brandId ?? row.brandId;
+      const nextPhoto =
+        patch.photoData !== undefined ? (body.photoData ?? patch.photoData) : row.photoData;
+      const nextLogo =
+        body.logoData ??
+        (nextBrand ? logoByBrand[nextBrand] : null) ??
+        (nextBrand === row.brandId ? row.logoData : null);
+
+      if (nextBrand && body.logoData) {
+        setLogoByBrand((prev) => ({ ...prev, [nextBrand]: body.logoData as string }));
+      }
+
+      setRows((current) =>
+        current.map((item) => {
+          if (item.bib === row.bib) {
+            return {
+              ...item,
+              photoData: nextPhoto ?? null,
+              brandId: nextBrand ?? item.brandId,
+              logoData: nextLogo ?? null,
+            };
+          }
+          if (nextBrand && body.logoData && item.brandId === nextBrand) {
+            return { ...item, logoData: body.logoData as string };
+          }
+          return item;
+        }),
+      );
+      setNotice(
+        patch.photoData
+          ? "Foto del piloto guardada. Se reutiliza en este campeonato."
+          : patch.brandId
+            ? "Marca del piloto actualizada."
+            : "Medios actualizados.",
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error de foto o logo");
+    } finally {
+      setMediaBusy(false);
+    }
+  }
+
+  async function uploadBrandLogo(brandId: string) {
+    const logoData = await pickImage();
+    if (!logoData || !eventId) return;
+    setMediaBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/events/${eventId}/brands/logo`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ brandId, logoData, blockId }),
+      });
+      const body = (await response.json()) as { error?: string; logoData?: string };
+      if (!response.ok) throw new Error(body.error || "No se pudo guardar el logo de marca");
+      const saved = body.logoData || logoData;
+      setLogoByBrand((prev) => ({ ...prev, [brandId]: saved }));
+      setRows((current) =>
+        current.map((item) => (item.brandId === brandId ? { ...item, logoData: saved } : item)),
+      );
+      setNotice("Logo de marca guardado. Se reutiliza en podio y gráficos MXGP.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al guardar el logo");
+    } finally {
+      setMediaBusy(false);
     }
   }
 
@@ -819,8 +882,9 @@ export function PuntajesApp() {
 
           <p className="text-xs text-[var(--muted)]">
             Posición y tiempos salen de Race Result y no se editan. Marcá «Nuevo» para que el piloto no
-            sume después de las primeras N−4 fechas. Asignar escala aplica el puesto y esa regla. Foto y
-            logo de moto se usan en las tarjetas MXGP.
+            sume después de las primeras N−4 fechas. Asignar escala aplica el puesto y esa regla. La
+            foto del piloto y el logo de marca (sección abajo) se reutilizan en el podio 1–5 y gráficos
+            MXGP.
           </p>
         </div>
         )}
@@ -992,7 +1056,7 @@ export function PuntajesApp() {
                                     if (photoData) await saveMedia(row, { photoData });
                                   }}
                                 >
-                                  {row.photoData ? "Foto" : "Subir foto"}
+                                  {row.photoData ? "Cambiar foto" : "Subir foto"}
                                 </button>
                               </div>
                             </td>
@@ -1035,16 +1099,6 @@ export function PuntajesApp() {
                                   ))}
                                 </select>
                               </div>
-                              <button
-                                type="button"
-                                className="mt-1 text-xs text-[var(--muted)] hover:text-[var(--accent)]"
-                                onClick={async () => {
-                                  const logoData = await pickImage();
-                                  if (logoData) await saveMedia(row, { logoData });
-                                }}
-                              >
-                                Logo
-                              </button>
                             </td>
                             <td className="px-2.5 py-3 font-mono text-sm">{row.laps || "—"}</td>
                           </tr>
@@ -1058,12 +1112,22 @@ export function PuntajesApp() {
               <p className="text-sm leading-relaxed text-[var(--muted)]">
                 Posición y tiempos salen de Race Result y no se editan. Marcá «Nuevo» para que el piloto
                 no sume después de las primeras N−4 fechas. Asignar escala aplica el puesto y esa regla.
-                Foto y logo de moto se usan en las tarjetas MXGP.
+                Subí la foto una vez por piloto; el logo una vez por marca (sección abajo). Se reutilizan
+                en el podio 1–5 y gráficos MXGP.
               </p>
             </div>
           </div>
         </div>
         )}
+
+        <div className="mt-8 lg:mt-10">
+          <BrandLogosPanel
+            logos={logoByBrand}
+            usedBrandIds={usedBrandIds}
+            busy={mediaBusy || loading || !eventId}
+            onUpload={uploadBrandLogo}
+          />
+        </div>
 
         <GraphicsPanel
           eventId={eventId}

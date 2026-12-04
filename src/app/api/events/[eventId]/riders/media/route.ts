@@ -24,7 +24,7 @@ export async function POST(
     await context.params.then(({ eventId }) => assertEventId(eventId));
     const body = (await request.json()) as Body;
     if (!body.contestId || !body.name) return errorJson("Faltan piloto o carrera.");
-    await saveRiderMedia({
+    const saved = await saveRiderMedia({
       contestId: body.contestId,
       contestName: body.contestName || body.contestId,
       name: body.name,
@@ -33,7 +33,7 @@ export async function POST(
       logoData: body.logoData,
       championshipId: body.blockId,
     });
-    return json({ ok: true });
+    return json({ ok: true, ...saved });
   } catch (error) {
     return errorJson(error instanceof Error ? error.message : "No se pudo guardar la foto o el logo", 400);
   }

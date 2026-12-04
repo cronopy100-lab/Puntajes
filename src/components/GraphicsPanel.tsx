@@ -261,8 +261,8 @@ export function GraphicsPanel({
             Gráficos MXGP de esta fecha
           </h3>
           <p className="mt-1 text-sm leading-relaxed text-[var(--muted)] lg:text-base">
-            Podio y clasificación de la fecha cargada, para PDF o redes. El acumulado del campeonato
-            tiene su propio gráfico arriba. Colores, título y fecha se editan acá.
+            Podio 1–5 y clasificación de la fecha cargada, para PDF o redes. El acumulado del
+            campeonato tiene su propio gráfico arriba. Colores, título y fecha se editan acá.
           </p>
         </div>
         {actions}
