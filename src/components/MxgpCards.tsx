@@ -20,8 +20,13 @@ function podiumMetal(place: number): string {
   if (place === 1) return "#e8c15a";
   if (place === 2) return "#cfd4dc";
   if (place === 3) return "#d08a4a";
+  if (place === 4) return "#9aa7b8";
+  if (place === 5) return "#8b7a66";
   return "#ffffff";
 }
+
+/** Orden visual clásico del podio 1–5: 4 · 2 · 1 · 3 · 5 */
+const PODIUM_ORDER = [4, 2, 1, 3, 5] as const;
 
 function RiderPhoto({ row, size }: { row: CardRow; size: number }) {
   if (row.photoData) {
@@ -159,38 +164,77 @@ export function PodiumCard({
   settings: GraphicSettings;
   rows: CardRow[];
 }) {
-  const top = [rows.find((r) => r.place === 2), rows.find((r) => r.place === 1), rows.find((r) => r.place === 3)];
-  const heights = settings.aspect === "wide" ? [220, 280, 200] : [280, 360, 250];
+  const byPlace = new Map<number, CardRow>();
+  for (const row of rows) {
+    if (row.place != null && row.place >= 1 && row.place <= 5 && !byPlace.has(row.place)) {
+      byPlace.set(row.place, row);
+    }
+  }
+  const heights =
+    settings.aspect === "wide"
+      ? [150, 210, 260, 190, 140]
+      : settings.aspect === "story"
+        ? [220, 300, 380, 270, 200]
+        : [200, 270, 340, 240, 180];
+  const colWidth = settings.aspect === "wide" ? 300 : 188;
+  const gap = settings.aspect === "wide" ? 18 : 10;
+  const photoSize = (place: number) => (place === 1 ? 104 : place <= 3 ? 84 : 72);
+  const nameSize = settings.aspect === "wide" ? 20 : 16;
+  const placeSize = (place: number) => (place === 1 ? 86 : place <= 3 ? 64 : 52);
+  const ptsSize = settings.aspect === "wide" ? 28 : 22;
+
   return (
-    <CardChrome settings={settings} kicker="Podio">
-      <div style={{ height: "100%", display: "flex", alignItems: "end", justifyContent: "center", gap: 22 }}>
-        {top.map((row, index) => {
-          const place = index === 0 ? 2 : index === 1 ? 1 : 3;
+    <CardChrome settings={settings} kicker="Podio 1–5">
+      <div
+        style={{
+          height: "100%",
+          display: "flex",
+          alignItems: "end",
+          justifyContent: "center",
+          gap,
+        }}
+      >
+        {PODIUM_ORDER.map((place, index) => {
+          const row = byPlace.get(place);
           if (!row) {
-            return <div key={place} style={{ width: 280 }} />;
+            return <div key={place} style={{ width: colWidth }} />;
           }
           return (
-            <div key={row.bib} style={{ width: 300, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-              <RiderPhoto row={row} size={place === 1 ? 132 : 108} />
-              <BrandMark brandId={row.brandId} logoData={row.logoData} size={42} />
+            <div
+              key={`${row.bib}-${place}`}
+              style={{
+                width: colWidth,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <RiderPhoto row={row} size={photoSize(place)} />
+              <BrandMark brandId={row.brandId} logoData={row.logoData} size={place === 1 ? 36 : 30} />
               <div
                 style={{
                   fontFamily: "var(--font-display), sans-serif",
-                  fontSize: 22,
+                  fontSize: nameSize,
                   textAlign: "center",
                   textTransform: "uppercase",
                   lineHeight: 1.05,
-                  minHeight: 48,
+                  minHeight: settings.aspect === "wide" ? 44 : 40,
+                  maxWidth: "100%",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
                 }}
               >
                 {row.name}
               </div>
-              <div style={{ opacity: 0.7, fontSize: 14, letterSpacing: "0.14em" }}>#{row.number || row.bib}</div>
+              <div style={{ opacity: 0.7, fontSize: 12, letterSpacing: "0.12em" }}>
+                #{row.number || row.bib}
+              </div>
               <div
                 style={{
                   width: "100%",
                   height: heights[index],
-                  background: `${settings.accent}${place === 1 ? "cc" : "66"}`,
+                  background: `${settings.accent}${place === 1 ? "cc" : place <= 3 ? "77" : "55"}`,
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
@@ -201,14 +245,20 @@ export function PodiumCard({
                 <div
                   style={{
                     fontFamily: "var(--font-display), sans-serif",
-                    fontSize: place === 1 ? 120 : 88,
+                    fontSize: placeSize(place),
                     lineHeight: 0.8,
                     color: podiumMetal(place),
                   }}
                 >
                   {place}
                 </div>
-                <div style={{ fontFamily: "var(--font-display), sans-serif", fontSize: 36, marginTop: 8 }}>
+                <div
+                  style={{
+                    fontFamily: "var(--font-display), sans-serif",
+                    fontSize: ptsSize,
+                    marginTop: 6,
+                  }}
+                >
                   {pointsOf(row)} pts
                 </div>
               </div>
@@ -245,7 +295,8 @@ export function StandingsCard({
                 gap: 14,
                 padding: "8px 14px",
                 background: index % 2 === 0 ? "rgba(255,255,255,0.05)" : "transparent",
-                borderLeft: place <= 3 ? `4px solid ${podiumMetal(place)}` : `4px solid ${settings.accent}55`,
+                borderLeft:
+                  place <= 5 ? `4px solid ${podiumMetal(place)}` : `4px solid ${settings.accent}55`,
                 minHeight: size.h > 1400 ? 86 : 64,
               }}
             >
@@ -253,7 +304,7 @@ export function StandingsCard({
                 style={{
                   fontFamily: "var(--font-display), sans-serif",
                   fontSize: 36,
-                  color: place <= 3 ? podiumMetal(place) : settings.ink,
+                  color: place <= 5 ? podiumMetal(place) : settings.ink,
                 }}
               >
                 {String(place).padStart(2, "0")}

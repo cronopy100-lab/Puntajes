@@ -56,6 +56,15 @@ type MediaRow = {
   brand_id: string | null;
   logo_data: string | null;
 };
+type RiderPhotoRow = {
+  rider_key: string;
+  photo_data: string | null;
+  brand_id: string | null;
+};
+type BrandLogoRow = {
+  brand_id: string;
+  logo_data: string;
+};
 type GraphicRow = {
   title: string | null;
   round_name: string | null;
@@ -218,9 +227,25 @@ function mergePoints(
       pointsSource,
       isNew,
       blockedByNewRule,
-      photoData: asset?.photo_data ?? null,
       brandId: asset?.brand_id || guessBrandId(row.bike),
+      photoData: asset?.photo_data ?? null,
       logoData: asset?.logo_data ?? null,
+    };
+  });
+}
+
+/** Completa logo por marca aunque el piloto no tenga fila en rider_photos. */
+export function applyBrandLogosToRows(
+  rows: RankingRow[],
+  logos: Map<string, string>,
+): RankingRow[] {
+  return rows.map((row) => {
+    const brandId = row.brandId || guessBrandId(row.bike);
+    const fromBrand = logos.get(brandId) ?? null;
+    return {
+      ...row,
+      brandId,
+      logoData: fromBrand ?? row.logoData,
     };
   });
 }
@@ -232,11 +257,54 @@ async function loadMedia(
 ): Promise<Map<string, MediaRow>> {
   const champ = normalizeChampionshipId(championshipId);
   const key = contestKey(contestName, contestId);
-  const rows = await sql<MediaRow>(
-    "select rider_key, photo_data, brand_id, logo_data from rider_media where championship_id = $1 and contest_key = $2",
-    [champ, key],
+
+  const [photos, logos, legacy] = await Promise.all([
+    sql<RiderPhotoRow>(
+      "select rider_key, photo_data, brand_id from rider_photos where championship_id = $1",
+      [champ],
+    ),
+    sql<BrandLogoRow>(
+      "select brand_id, logo_data from brand_logos where championship_id = $1",
+      [champ],
+    ),
+    sql<MediaRow>(
+      "select rider_key, photo_data, brand_id, logo_data from rider_media where championship_id = $1 and contest_key = $2",
+      [champ, key],
+    ),
+  ]);
+
+  const logoByBrand = new Map(logos.map((row) => [row.brand_id, row.logo_data]));
+  const photoByRider = new Map(photos.map((row) => [row.rider_key, row]));
+  const legacyByRider = new Map(legacy.map((row) => [row.rider_key, row]));
+
+  const keys = new Set<string>([...photoByRider.keys(), ...legacyByRider.keys()]);
+  const merged = new Map<string, MediaRow>();
+  for (const rider of keys) {
+    const photo = photoByRider.get(rider);
+    const old = legacyByRider.get(rider);
+    const brandId = photo?.brand_id || old?.brand_id || null;
+    const logoFromBrand = brandId ? logoByBrand.get(brandId) ?? null : null;
+    merged.set(rider, {
+      rider_key: rider,
+      photo_data: photo?.photo_data ?? old?.photo_data ?? null,
+      brand_id: brandId,
+      logo_data: logoFromBrand ?? old?.logo_data ?? null,
+    });
+  }
+
+  // Pilotos sin fila de media igual reciben logo si adivinamos la marca al merge.
+  return merged;
+}
+
+export async function loadBrandLogos(
+  championshipId = DEFAULT_CHAMPIONSHIP_ID,
+): Promise<Map<string, string>> {
+  const champ = normalizeChampionshipId(championshipId);
+  const rows = await sql<BrandLogoRow>(
+    "select brand_id, logo_data from brand_logos where championship_id = $1",
+    [champ],
   );
-  return new Map(rows.map((row) => [row.rider_key, row]));
+  return new Map(rows.map((row) => [row.brand_id, row.logo_data]));
 }
 
 async function loadGraphics(eventId: string, fallback: GraphicSettings): Promise<GraphicSettings> {
@@ -279,6 +347,28 @@ export async function saveGraphics(eventId: string, settings: GraphicSettings) {
   return next;
 }
 
+export async function saveBrandLogo(options: {
+  brandId: string;
+  logoData: string;
+  championshipId?: string;
+}): Promise<{ brandId: string; logoData: string }> {
+  const champ = normalizeChampionshipId(options.championshipId);
+  const brand = (options.brandId || "").trim().slice(0, 32);
+  if (!brand) throw new Error("Marca inválida.");
+  if (!isImageDataUrl(options.logoData)) {
+    throw new Error("El logo debe ser JPG, PNG o WebP liviano.");
+  }
+  await sql(
+    `insert into brand_logos (championship_id, brand_id, logo_data, updated_at)
+     values ($1, $2, $3, now())
+     on conflict (championship_id, brand_id) do update set
+       logo_data = excluded.logo_data,
+       updated_at = now()`,
+    [champ, brand, options.logoData],
+  );
+  return { brandId: brand, logoData: options.logoData };
+}
+
 export async function saveRiderMedia(options: {
   contestId: string;
   contestName: string;
@@ -287,7 +377,7 @@ export async function saveRiderMedia(options: {
   brandId?: string | null;
   logoData?: string | null;
   championshipId?: string;
-}) {
+}): Promise<{ brandId: string | null; logoData: string | null; photoData: string | null }> {
   const champ = normalizeChampionshipId(options.championshipId);
   const rider = riderKey(options.name);
   if (!rider) throw new Error("Nombre de piloto inválido.");
@@ -298,6 +388,31 @@ export async function saveRiderMedia(options: {
   if (photo && !isImageDataUrl(photo)) throw new Error("La foto debe ser JPG, PNG o WebP liviana.");
   if (logo && !isImageDataUrl(logo)) throw new Error("El logo debe ser JPG, PNG o WebP liviano.");
   const brand = (options.brandId || "").slice(0, 32) || null;
+
+  const existing = await sql<RiderPhotoRow>(
+    "select rider_key, photo_data, brand_id from rider_photos where championship_id = $1 and rider_key = $2",
+    [champ, rider],
+  );
+  const resolvedBrand = brand || existing[0]?.brand_id || null;
+
+  if (logo) {
+    if (!resolvedBrand) throw new Error("Elegí la marca de moto antes de subir el logo.");
+    await saveBrandLogo({ brandId: resolvedBrand, logoData: logo, championshipId: champ });
+  }
+
+  if (photo !== undefined || brand) {
+    await sql(
+      `insert into rider_photos (championship_id, rider_key, photo_data, brand_id, updated_at)
+       values ($1, $2, $3, $4, now())
+       on conflict (championship_id, rider_key) do update set
+         photo_data = coalesce(excluded.photo_data, rider_photos.photo_data),
+         brand_id = coalesce(excluded.brand_id, rider_photos.brand_id),
+         updated_at = now()`,
+      [champ, rider, photo ?? null, brand],
+    );
+  }
+
+  // Compatibilidad con lecturas antiguas por carrera.
   await sql(
     `insert into rider_media (championship_id, contest_key, rider_key, photo_data, brand_id, logo_data, updated_at)
      values ($1, $2, $3, $4, $5, $6, now())
@@ -308,6 +423,18 @@ export async function saveRiderMedia(options: {
        updated_at = now()`,
     [champ, key, rider, photo ?? null, brand, logo ?? null],
   );
+
+  const logos = await loadBrandLogos(champ);
+  const photos = await sql<RiderPhotoRow>(
+    "select rider_key, photo_data, brand_id from rider_photos where championship_id = $1 and rider_key = $2",
+    [champ, rider],
+  );
+  const finalBrand = photos[0]?.brand_id || resolvedBrand;
+  return {
+    brandId: finalBrand,
+    logoData: finalBrand ? logos.get(finalBrand) ?? null : null,
+    photoData: photos[0]?.photo_data ?? photo ?? null,
+  };
 }
 
 export async function getRanking(
@@ -337,7 +464,11 @@ export async function getRanking(
   const overlay = await loadOverlay(eventId, chosen);
   const nuevos = await loadNewRiders(contestName, chosen, champ);
   const media = await loadMedia(contestName, chosen, champ);
-  const rows = mergePoints(liveRows, fromApi, overlay, nuevos, media, rule);
+  const logos = await loadBrandLogos(champ);
+  const rows = applyBrandLogosToRows(
+    mergePoints(liveRows, fromApi, overlay, nuevos, media, rule),
+    logos,
+  );
   const graphics = await loadGraphics(
     eventId,
     defaultGraphics(loaded.eventName, contestName, rule.roundNumber),

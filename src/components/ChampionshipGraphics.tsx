@@ -183,7 +183,7 @@ export function ChampionshipGraphics({
             Gráficos MXGP del campeonato
           </h3>
           <p className="mt-1 text-sm leading-relaxed text-[var(--muted)] lg:text-base">
-            Podio y clasificación con el acumulado de todas las fechas. Los gráficos de cada fecha
+            Podio 1–5 y clasificación con el acumulado de todas las fechas. Los gráficos de cada fecha
             siguen disponibles más abajo.
           </p>
         </div>
