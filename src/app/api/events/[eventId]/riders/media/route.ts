@@ -11,6 +11,7 @@ type Body = {
   photoData?: string | null;
   brandId?: string | null;
   logoData?: string | null;
+  blockId?: string;
 };
 
 export async function POST(
@@ -30,6 +31,7 @@ export async function POST(
       photoData: body.photoData,
       brandId: body.brandId,
       logoData: body.logoData,
+      championshipId: body.blockId,
     });
     return json({ ok: true });
   } catch (error) {

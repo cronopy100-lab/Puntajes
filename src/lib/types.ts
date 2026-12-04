@@ -72,6 +72,7 @@ export type RankingResponse = EventSnapshot & {
   overlayCount: number;
   championship: ChampionshipRule;
   graphics: GraphicSettings;
+  blockId?: string | null;
 };
 
 export type SaveResult = {

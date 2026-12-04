@@ -10,6 +10,7 @@ type Body = {
   field?: string;
   roundCount?: number | null;
   roundNumber?: number | null;
+  blockId?: string;
   rows?: Array<{
     bib?: string;
     participantId?: string;
@@ -38,6 +39,7 @@ export async function POST(
       field: body.field,
       roundCount: body.roundCount,
       roundNumber: body.roundNumber,
+      championshipId: body.blockId,
       rows: body.rows.map((row) => ({
         bib: String(row.bib ?? ""),
         participantId: row.participantId,

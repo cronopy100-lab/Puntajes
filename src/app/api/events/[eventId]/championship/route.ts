@@ -9,6 +9,7 @@ type Body = {
   roundNumber?: number | null;
   contestId?: string;
   contestName?: string;
+  blockId?: string;
   nuevos?: Array<{ name?: string; isNew?: boolean }>;
 };
 
@@ -28,11 +29,12 @@ export async function POST(
       roundNumber: body.roundNumber,
       contestId: body.contestId,
       contestName: body.contestName,
+      championshipId: body.blockId,
       nuevos: body.nuevos
         ?.filter((row) => typeof row.name === "string")
         .map((row) => ({ name: String(row.name), isNew: Boolean(row.isNew) })),
     });
-    const ranking = await getRanking(id, body.contestId);
+    const ranking = await getRanking(id, body.contestId, body.blockId);
     return json({ ok: true, championship: ranking.championship, rows: ranking.rows });
   } catch (error) {
     return errorJson(error instanceof Error ? error.message : "No se pudo guardar el reglamento", 400);
