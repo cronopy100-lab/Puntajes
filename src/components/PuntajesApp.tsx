@@ -99,22 +99,22 @@ function RiderCard({
 }) {
   return (
     <article
-      className={`rounded-xl border border-[var(--line)] bg-[var(--panel)] p-3 ${
+      className={`rounded-xl border border-[var(--line)] bg-[var(--panel)] p-3.5 ${
         row.dirty ? "ring-1 ring-[var(--accent)]/50" : ""
       }`}
     >
       <div className="flex items-start gap-3">
-        <div className="w-10 shrink-0 text-center">
+        <div className="w-11 shrink-0 text-center">
           <div className="font-display text-2xl leading-none text-[var(--accent)]">
             {row.placeLabel || "—"}
           </div>
-          <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">#{row.number || row.bib}</div>
+          <div className="mt-1 font-mono text-xs text-[var(--muted)]">#{row.number || row.bib}</div>
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="truncate font-medium text-[var(--ink)]">{row.name || "—"}</h3>
-              <p className="text-xs text-[var(--muted)]">
+              <h3 className="truncate text-base font-medium text-[var(--ink)]">{row.name || "—"}</h3>
+              <p className="text-sm text-[var(--muted)]">
                 {row.bike || "Sin moto"}
                 {row.club ? ` · ${row.club}` : ""}
                 {row.isNew && expected === 0 && scale > 0 ? " · no suma esta fecha" : ""}
@@ -139,21 +139,22 @@ function RiderCard({
 
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="block">
-              <span className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">
+              <span className="mb-1 block text-xs uppercase tracking-[0.14em] text-[var(--muted)]">
                 Puntaje
               </span>
               <input
                 inputMode="numeric"
                 value={row.draft}
                 onChange={(event) => onDraft(row.bib, event.target.value)}
-                className="w-20 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-1.5 font-mono text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                className="w-20 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-2 font-mono text-base text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 aria-label={`Puntaje de ${row.name}`}
               />
             </label>
-            <div className="pb-1.5 font-mono text-xs text-[var(--muted)]">Escala {expected}</div>
-            <label className="ml-auto inline-flex items-center gap-2 pb-1.5 text-xs text-[var(--muted)]">
+            <div className="pb-2 font-mono text-sm text-[var(--muted)]">Escala {expected}</div>
+            <label className="ml-auto inline-flex items-center gap-2 pb-2 text-sm text-[var(--muted)]">
               <input
                 type="checkbox"
+                className="h-4 w-4"
                 checked={row.isNew}
                 onChange={(event) => void onToggleNuevo(row, event.target.checked)}
               />
@@ -164,7 +165,7 @@ function RiderCard({
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3">
             <button
               type="button"
-              className="text-xs text-[var(--accent)] underline-offset-2 hover:underline"
+              className="text-sm text-[var(--accent)] underline-offset-2 hover:underline"
               onClick={async () => {
                 const photoData = await pickImage();
                 if (photoData) await onSaveMedia(row, { photoData });
@@ -175,7 +176,7 @@ function RiderCard({
             <select
               value={row.brandId || "otro"}
               onChange={(event) => void onSaveMedia(row, { brandId: event.target.value })}
-              className="rounded border border-[var(--line)] bg-[var(--bg)] px-1.5 py-1 text-xs"
+              className="rounded border border-[var(--line)] bg-[var(--bg)] px-2 py-1.5 text-sm"
               aria-label={`Marca de ${row.name}`}
             >
               {BRANDS.map((brand) => (
@@ -186,7 +187,7 @@ function RiderCard({
             </select>
             <button
               type="button"
-              className="text-xs text-[var(--muted)] hover:text-[var(--accent)]"
+              className="text-sm text-[var(--muted)] hover:text-[var(--accent)]"
               onClick={async () => {
                 const logoData = await pickImage();
                 if (logoData) await onSaveMedia(row, { logoData });
@@ -444,9 +445,9 @@ export function PuntajesApp() {
   }
 
   const toolbar = (
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <label className="block text-sm lg:min-w-[16rem]">
-          <span className="mb-1 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
+        <label className="block text-sm lg:min-w-[18rem] lg:text-base">
+          <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
             Carrera / categoría
           </span>
           <select
@@ -456,7 +457,7 @@ export function PuntajesApp() {
               setContestId(next);
               if (eventId) void load(eventId, next);
             }}
-            className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+            className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)] lg:text-base"
           >
             {(data?.contests ?? []).map((contest) => (
               <option key={contest.id} value={contest.id}>
@@ -466,12 +467,12 @@ export function PuntajesApp() {
           </select>
         </label>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:gap-3">
           <button
             type="button"
             onClick={applyScale}
             disabled={loading || rows.length === 0}
-            className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm text-[var(--ink)] hover:border-[var(--accent)]"
+            className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2.5 text-sm text-[var(--ink)] hover:border-[var(--accent)] lg:text-base"
           >
             Asignar escala
           </button>
@@ -479,7 +480,7 @@ export function PuntajesApp() {
             type="button"
             onClick={() => eventId && load(eventId, contestId)}
             disabled={loading}
-            className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm text-[var(--ink)] hover:border-[var(--accent)]"
+            className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2.5 text-sm text-[var(--ink)] hover:border-[var(--accent)] lg:text-base"
           >
             Sincronizar
           </button>
@@ -487,7 +488,7 @@ export function PuntajesApp() {
             type="button"
             onClick={() => void save()}
             disabled={saving || loading || dirtyCount === 0}
-            className="col-span-2 rounded-lg bg-[var(--accent)] px-4 py-2 font-display text-sm uppercase tracking-wider text-[#1a1206] disabled:opacity-40 sm:col-span-1"
+            className="col-span-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 font-display text-sm uppercase tracking-wider text-[#1a1206] disabled:opacity-40 sm:col-span-1 lg:text-base"
           >
             {saving ? "Guardando…" : `Guardar${dirtyCount ? ` (${dirtyCount})` : ""}`}
           </button>
@@ -498,22 +499,22 @@ export function PuntajesApp() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-[var(--line)] bg-[var(--panel)]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6 lg:max-w-[1400px] lg:px-8">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl">
-              <p className="font-display text-[11px] uppercase tracking-[0.28em] text-[var(--accent)]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6 lg:max-w-[1400px] lg:gap-5 lg:px-8 lg:py-7">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
+            <div className="max-w-2xl lg:max-w-3xl">
+              <p className="font-display text-xs uppercase tracking-[0.28em] text-[var(--accent)] lg:text-sm">
                 CRONOPY Paraguay
               </p>
-              <h1 className="font-display text-3xl uppercase tracking-wide text-[var(--ink)] sm:text-4xl lg:text-5xl">
+              <h1 className="font-display text-3xl uppercase tracking-wide text-[var(--ink)] sm:text-4xl lg:text-5xl xl:text-6xl">
                 Puntajes
               </h1>
-              <p className="mt-1 text-sm text-[var(--muted)] lg:text-base">
+              <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] lg:text-lg">
                 Actualizá los puntos de las competencias publicadas en{" "}
                 <span className="text-[var(--ink)]">my.raceresult.com</span>. La clasificación vive en Race
                 Result; el campeonato se edita acá.
               </p>
             </div>
-            <div className="text-xs text-[var(--muted)] lg:text-right">
+            <div className="text-xs leading-relaxed text-[var(--muted)] lg:text-right lg:text-sm">
               <p>Última sync: {formatSync(data?.lastSync ?? null)}</p>
               <p>
                 Race Result solo lectura
@@ -523,7 +524,7 @@ export function PuntajesApp() {
           </div>
 
           <form
-            className="flex flex-col gap-2 lg:max-w-3xl lg:flex-row"
+            className="flex flex-col gap-2 lg:max-w-3xl lg:flex-row lg:gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               openEvent(eventInput);
@@ -537,11 +538,11 @@ export function PuntajesApp() {
               value={eventInput}
               onChange={(event) => setEventInput(event.target.value)}
               placeholder="https://my.raceresult.com/438079/ o 438079"
-              className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2.5 font-mono text-sm text-[var(--ink)] outline-none ring-[var(--accent)] placeholder:text-[var(--muted)] focus:ring-2"
+              className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none ring-[var(--accent)] placeholder:text-[var(--muted)] focus:ring-2 lg:py-3 lg:text-base"
             />
             <button
               type="submit"
-              className="rounded-lg bg-[var(--accent)] px-4 py-2.5 font-display text-sm uppercase tracking-wider text-[#1a1206] hover:bg-[var(--accent-2)]"
+              className="rounded-lg bg-[var(--accent)] px-5 py-2.5 font-display text-sm uppercase tracking-wider text-[#1a1206] hover:bg-[var(--accent-2)] lg:px-6 lg:py-3 lg:text-base"
               disabled={loading}
             >
               Cargar evento
@@ -550,14 +551,14 @@ export function PuntajesApp() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:max-w-[1400px] lg:px-8 lg:py-8">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:max-w-[1400px] lg:px-8 lg:py-10">
         {error && (
-          <div className="mb-4 rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-100">
+          <div className="mb-4 rounded-lg border border-red-400/40 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-100 lg:text-base">
             {error}
           </div>
         )}
         {notice && (
-          <div className="mb-4 rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm text-[var(--ink)]">
+          <div className="mb-4 rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2.5 text-sm text-[var(--ink)] lg:text-base">
             {notice}
           </div>
         )}
@@ -566,10 +567,10 @@ export function PuntajesApp() {
         {!isDesktop && (
         <div className="space-y-5">
           <section className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="font-display text-xl uppercase tracking-wide text-[var(--ink)]">
+            <h2 className="font-display text-2xl uppercase tracking-wide text-[var(--ink)]">
               {data?.eventName || "Evento"}
             </h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
+            <p className="mt-1.5 text-sm text-[var(--muted)]">
               ID {eventId}
               {data?.eventUrl && (
                 <>
@@ -587,14 +588,14 @@ export function PuntajesApp() {
               {data?.rankingLive ? " · clasificación en vivo" : " · datos de muestra"}
               {data?.eventOver ? " · evento cerrado" : ""}
             </p>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
+            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
               {writeLabel(data?.writeMode ?? "overlay", data?.pointsField ?? null)}
             </p>
-            <p className="mt-3 text-xs text-[var(--muted)]">Escala: {SCALE_LEGEND}</p>
+            <p className="mt-3 text-sm text-[var(--muted)]">Escala: {SCALE_LEGEND}</p>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
-                <span className="mb-1 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
+                <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
                   Fechas del campeonato (N)
                 </span>
                 <input
@@ -670,13 +671,13 @@ export function PuntajesApp() {
         {/* Wide multi-column: laptop / desktop ≥1024px */}
         {isDesktop && (
         <div>
-          <div className="grid grid-cols-[240px_minmax(0,1fr)] gap-4 xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-5">
-            <aside className="space-y-4">
-              <section className="sticky top-4 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 xl:p-5">
-                <h2 className="font-display text-2xl uppercase tracking-wide text-[var(--ink)]">
+          <div className="grid grid-cols-[minmax(280px,320px)_minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(300px,340px)_minmax(0,1fr)] xl:gap-8">
+            <aside className="space-y-5">
+              <section className="sticky top-4 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 xl:p-6">
+                <h2 className="font-display text-3xl uppercase tracking-wide text-[var(--ink)]">
                   {data?.eventName || "Evento"}
                 </h2>
-                <p className="mt-1 text-sm text-[var(--muted)]">
+                <p className="mt-2 text-base text-[var(--muted)]">
                   ID {eventId}
                   {data?.eventUrl && (
                     <>
@@ -692,20 +693,20 @@ export function PuntajesApp() {
                     </>
                   )}
                 </p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
+                <p className="mt-1 text-sm text-[var(--muted)]">
                   {data?.rankingLive ? "Clasificación en vivo" : "Datos de muestra"}
                   {data?.eventOver ? " · evento cerrado" : ""}
                 </p>
-                <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
+                <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">
                   {writeLabel(data?.writeMode ?? "overlay", data?.pointsField ?? null)}
                 </p>
-                <p className="mt-4 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">
+                <p className="mt-5 border-t border-[var(--line)] pt-4 text-sm leading-relaxed text-[var(--muted)]">
                   Escala: {SCALE_LEGEND}
                 </p>
 
-                <div className="mt-4 space-y-3">
-                  <label className="block text-sm">
-                    <span className="mb-1 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
+                <div className="mt-5 space-y-4">
+                  <label className="block text-base">
+                    <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
                       Fechas del campeonato (N)
                     </span>
                     <input
@@ -713,11 +714,11 @@ export function PuntajesApp() {
                       value={roundCountInput}
                       onChange={(event) => setRoundCountInput(event.target.value)}
                       placeholder="ej. 10"
-                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-base outline-none focus:ring-2 focus:ring-[var(--accent)]"
                     />
                   </label>
-                  <label className="block text-sm">
-                    <span className="mb-1 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
+                  <label className="block text-base">
+                    <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
                       Esta fecha
                     </span>
                     <input
@@ -725,52 +726,52 @@ export function PuntajesApp() {
                       value={roundNumberInput}
                       onChange={(event) => setRoundNumberInput(event.target.value)}
                       placeholder="ej. 8"
-                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-base outline-none focus:ring-2 focus:ring-[var(--accent)]"
                     />
                   </label>
                   <button
                     type="button"
                     onClick={() => void saveRules()}
                     disabled={saving || loading}
-                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--ink)] hover:border-[var(--accent)]"
+                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-base text-[var(--ink)] hover:border-[var(--accent)]"
                   >
                     Guardar reglamento
                   </button>
                 </div>
-                <p className="mt-3 text-xs text-[var(--muted)]">{newRiderRuleLegend(roundCount)}</p>
+                <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">{newRiderRuleLegend(roundCount)}</p>
               </section>
             </aside>
 
-            <div className="min-w-0 space-y-4">
+            <div className="min-w-0 space-y-5">
               {toolbar}
 
               <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
-                <table className="w-full min-w-0 border-collapse text-sm">
-                  <thead className="bg-[var(--panel)] text-left text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                <table className="w-full min-w-[52rem] border-collapse text-base xl:min-w-0">
+                  <thead className="bg-[var(--panel)] text-left text-xs uppercase tracking-[0.14em] text-[var(--muted)]">
                     <tr>
-                      <th className="whitespace-nowrap px-2 py-2.5">Pos</th>
-                      <th className="whitespace-nowrap px-2 py-2.5">Nº</th>
-                      <th className="px-2 py-2.5">Piloto</th>
-                      <th className="px-2 py-2.5">Marca</th>
-                      <th className="whitespace-nowrap px-2 py-2.5" title="Piloto nuevo">N</th>
-                      <th className="hidden whitespace-nowrap px-2 py-2.5 2xl:table-cell">Moto</th>
-                      <th className="hidden whitespace-nowrap px-2 py-2.5 2xl:table-cell">Club</th>
-                      <th className="whitespace-nowrap px-2 py-2.5">V</th>
-                      <th className="whitespace-nowrap px-2 py-2.5">Tiempo</th>
-                      <th className="whitespace-nowrap px-2 py-2.5">Pts</th>
-                      <th className="whitespace-nowrap px-2 py-2.5">Esc</th>
+                      <th className="whitespace-nowrap px-3 py-3.5">Pos</th>
+                      <th className="whitespace-nowrap px-3 py-3.5">Nº</th>
+                      <th className="px-3 py-3.5">Piloto</th>
+                      <th className="px-3 py-3.5">Marca</th>
+                      <th className="whitespace-nowrap px-3 py-3.5" title="Piloto nuevo">Nuevo</th>
+                      <th className="hidden whitespace-nowrap px-3 py-3.5 2xl:table-cell">Moto</th>
+                      <th className="hidden whitespace-nowrap px-3 py-3.5 2xl:table-cell">Club</th>
+                      <th className="whitespace-nowrap px-3 py-3.5">Vueltas</th>
+                      <th className="whitespace-nowrap px-3 py-3.5">Tiempo</th>
+                      <th className="whitespace-nowrap px-3 py-3.5">Puntaje</th>
+                      <th className="whitespace-nowrap px-3 py-3.5">Escala</th>
                     </tr>
                   </thead>
                   <tbody>
                     {loading && rows.length === 0 ? (
                       <tr>
-                        <td className="px-2 py-8 text-[var(--muted)]" colSpan={11}>
+                        <td className="px-3 py-10 text-[var(--muted)]" colSpan={11}>
                           Cargando clasificación…
                         </td>
                       </tr>
                     ) : rows.length === 0 ? (
                       <tr>
-                        <td className="px-2 py-8 text-[var(--muted)]" colSpan={11}>
+                        <td className="px-3 py-10 text-[var(--muted)]" colSpan={11}>
                           No hay participantes en {contestName || "esta carrera"}.
                         </td>
                       </tr>
@@ -788,15 +789,15 @@ export function PuntajesApp() {
                             key={`${row.bib}-${row.participantId}`}
                             className={`border-t border-[var(--line)] ${row.dirty ? "bg-[var(--accent)]/8" : ""}`}
                           >
-                            <td className="px-2 py-2 font-display text-base text-[var(--accent)]">
+                            <td className="px-3 py-3 font-display text-lg text-[var(--accent)]">
                               {row.placeLabel || "—"}
                             </td>
-                            <td className="px-2 py-2 font-mono text-xs">{row.number || row.bib}</td>
-                            <td className="px-2 py-2">
-                              <div className="truncate font-medium text-[var(--ink)]">
+                            <td className="px-3 py-3 font-mono text-sm">{row.number || row.bib}</td>
+                            <td className="px-3 py-3">
+                              <div className="truncate text-[1.05rem] font-medium leading-snug text-[var(--ink)]">
                                 {row.name || "—"}
                               </div>
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[var(--muted)]">
                                 <span className="truncate">
                                   {row.city || `Dorsal ${row.bib}`}
                                   {row.isNew && expected === 0 && scale > 0
@@ -818,15 +819,15 @@ export function PuntajesApp() {
                                 </button>
                               </div>
                             </td>
-                            <td className="px-2 py-2">
-                              <div className="flex max-w-[9.5rem] items-center gap-1">
-                                <BrandMark brandId={row.brandId} logoData={row.logoData} size={18} />
+                            <td className="px-3 py-3">
+                              <div className="flex max-w-[11rem] items-center gap-2">
+                                <BrandMark brandId={row.brandId} logoData={row.logoData} size={22} />
                                 <select
                                   value={row.brandId || "otro"}
                                   onChange={(event) =>
                                     void saveMedia(row, { brandId: event.target.value })
                                   }
-                                  className="min-w-0 flex-1 rounded border border-[var(--line)] bg-[var(--bg)] px-1 py-0.5 text-[11px]"
+                                  className="min-w-0 flex-1 rounded border border-[var(--line)] bg-[var(--bg)] px-1.5 py-1 text-sm"
                                   aria-label={`Marca de ${row.name}`}
                                 >
                                   {BRANDS.map((brand) => (
@@ -838,7 +839,7 @@ export function PuntajesApp() {
                               </div>
                               <button
                                 type="button"
-                                className="mt-1 text-[11px] text-[var(--muted)] hover:text-[var(--accent)]"
+                                className="mt-1.5 text-sm text-[var(--muted)] hover:text-[var(--accent)]"
                                 onClick={async () => {
                                   const logoData = await pickImage();
                                   if (logoData) await saveMedia(row, { logoData });
@@ -847,37 +848,38 @@ export function PuntajesApp() {
                                 Logo
                               </button>
                             </td>
-                            <td className="px-2 py-2 text-center">
+                            <td className="px-3 py-3 text-center">
                               <input
                                 type="checkbox"
+                                className="h-4 w-4"
                                 checked={row.isNew}
                                 onChange={(event) => void toggleNuevo(row, event.target.checked)}
                                 aria-label={`Marcar ${row.name} como nuevo`}
                               />
                             </td>
-                            <td className="hidden max-w-[8rem] truncate px-2 py-2 2xl:table-cell">
+                            <td className="hidden max-w-[9rem] truncate px-3 py-3 text-sm 2xl:table-cell">
                               {row.bike || "—"}
                             </td>
-                            <td className="hidden max-w-[7rem] truncate px-2 py-2 2xl:table-cell">
+                            <td className="hidden max-w-[8rem] truncate px-3 py-3 text-sm 2xl:table-cell">
                               {row.club || "—"}
                             </td>
-                            <td className="px-2 py-2 font-mono text-xs">{row.laps || "—"}</td>
-                            <td className="whitespace-nowrap px-2 py-2 font-mono text-xs">
+                            <td className="px-3 py-3 font-mono text-sm">{row.laps || "—"}</td>
+                            <td className="whitespace-nowrap px-3 py-3 font-mono text-sm">
                               <div>{row.time || "—"}</div>
                               {row.gap ? (
-                                <div className="text-[10px] text-[var(--muted)]">{row.gap}</div>
+                                <div className="text-xs text-[var(--muted)]">{row.gap}</div>
                               ) : null}
                             </td>
-                            <td className="px-2 py-2">
+                            <td className="px-3 py-3">
                               <input
                                 inputMode="numeric"
                                 value={row.draft}
                                 onChange={(event) => updateDraft(row.bib, event.target.value)}
-                                className="w-14 rounded-md border border-[var(--line)] bg-[var(--bg)] px-1.5 py-1 font-mono text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                                className="w-16 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
                                 aria-label={`Puntaje de ${row.name}`}
                               />
                             </td>
-                            <td className="px-2 py-2 font-mono text-xs text-[var(--muted)]">
+                            <td className="px-3 py-3 font-mono text-sm text-[var(--muted)]">
                               {expected}
                             </td>
                           </tr>
@@ -888,7 +890,7 @@ export function PuntajesApp() {
                 </table>
               </div>
 
-              <p className="text-xs text-[var(--muted)]">
+              <p className="text-sm leading-relaxed text-[var(--muted)]">
                 Posición y tiempos salen de Race Result y no se editan. Marcá «Nuevo» para que el piloto
                 no sume después de las primeras N−4 fechas. Asignar escala aplica el puesto y esa regla.
                 Foto y logo de moto se usan en las tarjetas MXGP.
