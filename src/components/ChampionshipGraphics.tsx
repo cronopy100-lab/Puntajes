@@ -5,6 +5,7 @@ import { GraphicStage } from "@/components/MxgpCards";
 import { standingsToGraphicRows } from "@/lib/championship-report";
 import { ASPECT_SIZE, DEFAULT_GRAPHICS } from "@/lib/graphics";
 import { riderKey } from "@/lib/scoring";
+import { dataUrlsToPngFiles, shareGeneratedGraphics } from "@/lib/share-graphics";
 import type { GraphicSettings, RankingRow, StandingEventColumn, StandingRider } from "@/lib/types";
 
 type MediaRow = Pick<RankingRow, "name" | "number" | "photoData" | "brandId" | "logoData">;
@@ -141,27 +142,19 @@ export function ChampionshipGraphics({
     setMessage(null);
     try {
       const images = await collectImages();
-      const files = await Promise.all(
-        images.map(async (image, index) => {
-          const res = await fetch(image);
-          const blob = await res.blob();
-          return new File([blob], `campeonato-${slug}-${index + 1}.png`, { type: "image/png" });
-        }),
+      const files = await dataUrlsToPngFiles(
+        images,
+        (index) => `campeonato-${slug}-${index + 1}.png`,
       );
-      const payload = { files, title: graphics.title, text: caption };
-      if (typeof navigator.share === "function" && navigator.canShare?.(payload)) {
-        await navigator.share(payload);
-        setMessage("Compartido.");
-        return;
-      }
-      if (typeof navigator.share === "function") {
-        await navigator.share({ title: graphics.title, text: caption });
-        setMessage("Texto copiado al diálogo de compartir. Descargá PNG o PDF para la imagen.");
-        return;
-      }
-      await navigator.clipboard.writeText(caption);
-      files.forEach((file, index) => download(file.name, images[index]));
-      setMessage("Este navegador no comparte archivos. Se copió el texto y se descargaron las imágenes.");
+      const result = await shareGeneratedGraphics({
+        files,
+        imageHrefs: images,
+        title: graphics.title,
+        text: caption,
+      });
+      if (result.kind === "shared") setMessage("Compartido.");
+      else if (result.kind === "fallback") setMessage(result.message);
+      else setMessage(null);
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") {
         setMessage(null);
