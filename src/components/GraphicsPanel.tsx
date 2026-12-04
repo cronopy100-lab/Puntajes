@@ -164,107 +164,117 @@ export function GraphicsPanel({
     }
   }
 
+  const fields = (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <label className="text-sm">
+        <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Título</span>
+        <input
+          value={graphics.title}
+          onChange={(event) => onChange({ ...graphics, title: event.target.value })}
+          className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        />
+      </label>
+      <label className="text-sm">
+        <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Fecha / ronda</span>
+        <input
+          value={graphics.roundName}
+          onChange={(event) => onChange({ ...graphics, roundName: event.target.value })}
+          className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        />
+      </label>
+      <label className="text-sm">
+        <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Tarjeta</span>
+        <select
+          value={graphics.layout}
+          onChange={(event) => onChange({ ...graphics, layout: event.target.value as GraphicSettings["layout"] })}
+          className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        >
+          <option value="both">Podio y clasificación</option>
+          <option value="podium">Solo podio</option>
+          <option value="standings">Solo clasificación</option>
+        </select>
+      </label>
+      <label className="text-sm">
+        <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Formato</span>
+        <select
+          value={graphics.aspect}
+          onChange={(event) => onChange({ ...graphics, aspect: event.target.value as GraphicSettings["aspect"] })}
+          className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+        >
+          <option value="post">Post 4:5</option>
+          <option value="story">Historia 9:16</option>
+          <option value="wide">Banner 16:9</option>
+        </select>
+      </label>
+      <label className="text-sm">
+        <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Acento</span>
+        <input
+          type="color"
+          value={graphics.accent}
+          onChange={(event) => onChange({ ...graphics, accent: event.target.value })}
+          className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)]"
+        />
+      </label>
+      <label className="text-sm">
+        <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Fondo</span>
+        <input
+          type="color"
+          value={graphics.background}
+          onChange={(event) => onChange({ ...graphics, background: event.target.value })}
+          className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)]"
+        />
+      </label>
+      <label className="text-sm sm:col-span-2 lg:col-span-1 xl:col-span-2">
+        <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Texto</span>
+        <input
+          type="color"
+          value={graphics.ink}
+          onChange={(event) => onChange({ ...graphics, ink: event.target.value })}
+          className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)]"
+        />
+      </label>
+    </div>
+  );
+
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" onClick={() => void saveDesign()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3 py-2 text-sm hover:border-[var(--accent)]">
+        Guardar diseño
+      </button>
+      <button type="button" onClick={() => void exportPng()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3 py-2 text-sm hover:border-[var(--accent)]">
+        PNG
+      </button>
+      <button type="button" onClick={() => void exportPdf()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3 py-2 text-sm hover:border-[var(--accent)]">
+        PDF
+      </button>
+      <button type="button" onClick={() => void share()} disabled={busy} className="rounded-lg bg-[var(--accent)] px-3 py-2 font-display text-sm uppercase tracking-wider text-[#1a1206]">
+        Compartir
+      </button>
+    </div>
+  );
+
   return (
-    <section className="mt-8 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <section className="mt-8 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 lg:p-5">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
           <h3 className="font-display text-2xl uppercase tracking-wide">Gráficos MXGP</h3>
           <p className="text-sm text-[var(--muted)]">
             Podio y clasificación para PDF o redes. Colores, título y fecha se editan acá. Foto y logo van
-            por piloto en la tabla.
+            por piloto.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void saveDesign()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3 py-2 text-sm hover:border-[var(--accent)]">
-            Guardar diseño
-          </button>
-          <button type="button" onClick={() => void exportPng()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3 py-2 text-sm hover:border-[var(--accent)]">
-            PNG
-          </button>
-          <button type="button" onClick={() => void exportPdf()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3 py-2 text-sm hover:border-[var(--accent)]">
-            PDF
-          </button>
-          <button type="button" onClick={() => void share()} disabled={busy} className="rounded-lg bg-[var(--accent)] px-3 py-2 font-display text-sm uppercase tracking-wider text-[#1a1206]">
-            Compartir
-          </button>
+        {actions}
+      </div>
+
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] lg:items-start lg:gap-6 xl:gap-8">
+        <div className="space-y-4">
+          {fields}
+          {message && <p className="text-sm text-[var(--muted)]">{message}</p>}
+          {busy && <p className="text-sm text-[var(--accent)]">Generando gráfica…</p>}
         </div>
-      </div>
-
-      <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <label className="text-sm">
-          <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Título</span>
-          <input
-            value={graphics.title}
-            onChange={(event) => onChange({ ...graphics, title: event.target.value })}
-            className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Fecha / ronda</span>
-          <input
-            value={graphics.roundName}
-            onChange={(event) => onChange({ ...graphics, roundName: event.target.value })}
-            className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Tarjeta</span>
-          <select
-            value={graphics.layout}
-            onChange={(event) => onChange({ ...graphics, layout: event.target.value as GraphicSettings["layout"] })}
-            className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
-          >
-            <option value="both">Podio y clasificación</option>
-            <option value="podium">Solo podio</option>
-            <option value="standings">Solo clasificación</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Formato</span>
-          <select
-            value={graphics.aspect}
-            onChange={(event) => onChange({ ...graphics, aspect: event.target.value as GraphicSettings["aspect"] })}
-            className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
-          >
-            <option value="post">Post 4:5</option>
-            <option value="story">Historia 9:16</option>
-            <option value="wide">Banner 16:9</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Acento</span>
-          <input
-            type="color"
-            value={graphics.accent}
-            onChange={(event) => onChange({ ...graphics, accent: event.target.value })}
-            className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)]"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Fondo</span>
-          <input
-            type="color"
-            value={graphics.background}
-            onChange={(event) => onChange({ ...graphics, background: event.target.value })}
-            className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)]"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Texto</span>
-          <input
-            type="color"
-            value={graphics.ink}
-            onChange={(event) => onChange({ ...graphics, ink: event.target.value })}
-            className="h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--bg)]"
-          />
-        </label>
-      </div>
-
-      {message && <p className="mb-3 text-sm text-[var(--muted)]">{message}</p>}
-      {busy && <p className="mb-3 text-sm text-[var(--accent)]">Generando gráfica…</p>}
-
-      <div className="overflow-x-auto pb-2">
-        <GraphicStage settings={graphics} rows={rows} podiumRef={podiumRef} standingsRef={standingsRef} />
+        <div className="min-w-0 overflow-x-auto pb-2">
+          <GraphicStage settings={graphics} rows={rows} podiumRef={podiumRef} standingsRef={standingsRef} />
+        </div>
       </div>
     </section>
   );

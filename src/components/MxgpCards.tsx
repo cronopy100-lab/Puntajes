@@ -1,7 +1,10 @@
+"use client";
+
 import type { ReactNode, RefObject } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { ASPECT_SIZE } from "@/lib/graphics";
 import type { GraphicSettings, RankingRow } from "@/lib/types";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 type CardRow = RankingRow & { draft?: string };
 
@@ -298,9 +301,11 @@ export function GraphicStage({
   standingsRef: RefObject<HTMLDivElement | null>;
 }) {
   const size = ASPECT_SIZE[settings.aspect];
-  const scale = Math.min(1, 520 / size.w);
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const maxPreview = wide ? 560 : 320;
+  const scale = Math.min(1, maxPreview / size.w);
   return (
-    <div className="flex flex-wrap gap-4">
+    <div className={`flex flex-wrap ${wide ? "gap-5" : "gap-4"}`}>
       {(settings.layout === "podium" || settings.layout === "both") && (
         <div style={{ width: size.w * scale, height: size.h * scale, overflow: "hidden" }}>
           <div ref={podiumRef} style={{ transform: `scale(${scale})`, transformOrigin: "top left" }}>
