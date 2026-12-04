@@ -302,7 +302,7 @@ export function GraphicStage({
 }) {
   const size = ASPECT_SIZE[settings.aspect];
   const wide = useMediaQuery("(min-width: 1024px)");
-  const maxPreview = wide ? 560 : 320;
+  const maxPreview = wide ? 720 : 320;
   const scale = Math.min(1, maxPreview / size.w);
   return (
     <div className={`flex flex-wrap ${wide ? "gap-5" : "gap-4"}`}>

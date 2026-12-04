@@ -670,9 +670,9 @@ export function PuntajesApp() {
         {/* Wide multi-column: laptop / desktop ≥1024px */}
         {isDesktop && (
         <div>
-          <div className="grid grid-cols-[minmax(280px,340px)_minmax(0,1fr)] gap-6 xl:gap-8">
+          <div className="grid grid-cols-[240px_minmax(0,1fr)] gap-4 xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-5">
             <aside className="space-y-4">
-              <section className="sticky top-4 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5">
+              <section className="sticky top-4 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 xl:p-5">
                 <h2 className="font-display text-2xl uppercase tracking-wide text-[var(--ink)]">
                   {data?.eventName || "Evento"}
                 </h2>
@@ -744,142 +744,148 @@ export function PuntajesApp() {
             <div className="min-w-0 space-y-4">
               {toolbar}
 
-              <div className="overflow-hidden rounded-xl border border-[var(--line)]">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-sm">
-                    <thead className="bg-[var(--panel)] text-left text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">
+              <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
+                <table className="w-full min-w-0 border-collapse text-sm">
+                  <thead className="bg-[var(--panel)] text-left text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                    <tr>
+                      <th className="whitespace-nowrap px-2 py-2.5">Pos</th>
+                      <th className="whitespace-nowrap px-2 py-2.5">Nº</th>
+                      <th className="px-2 py-2.5">Piloto</th>
+                      <th className="px-2 py-2.5">Marca</th>
+                      <th className="whitespace-nowrap px-2 py-2.5" title="Piloto nuevo">N</th>
+                      <th className="hidden whitespace-nowrap px-2 py-2.5 2xl:table-cell">Moto</th>
+                      <th className="hidden whitespace-nowrap px-2 py-2.5 2xl:table-cell">Club</th>
+                      <th className="whitespace-nowrap px-2 py-2.5">V</th>
+                      <th className="whitespace-nowrap px-2 py-2.5">Tiempo</th>
+                      <th className="whitespace-nowrap px-2 py-2.5">Pts</th>
+                      <th className="whitespace-nowrap px-2 py-2.5">Esc</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loading && rows.length === 0 ? (
                       <tr>
-                        <th className="px-3 py-2.5">Pos</th>
-                        <th className="px-3 py-2.5">Nº</th>
-                        <th className="px-3 py-2.5">Piloto</th>
-                        <th className="px-3 py-2.5">Foto</th>
-                        <th className="px-3 py-2.5">Marca</th>
-                        <th className="px-3 py-2.5">Nuevo</th>
-                        <th className="px-3 py-2.5">Moto</th>
-                        <th className="px-3 py-2.5">Club</th>
-                        <th className="px-3 py-2.5">Vueltas</th>
-                        <th className="px-3 py-2.5">Tiempo</th>
-                        <th className="px-3 py-2.5">Puntaje</th>
-                        <th className="px-3 py-2.5">Escala</th>
+                        <td className="px-2 py-8 text-[var(--muted)]" colSpan={11}>
+                          Cargando clasificación…
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {loading && rows.length === 0 ? (
-                        <tr>
-                          <td className="px-3 py-8 text-[var(--muted)]" colSpan={12}>
-                            Cargando clasificación…
-                          </td>
-                        </tr>
-                      ) : rows.length === 0 ? (
-                        <tr>
-                          <td className="px-3 py-8 text-[var(--muted)]" colSpan={12}>
-                            No hay participantes en {contestName || "esta carrera"}.
-                          </td>
-                        </tr>
-                      ) : (
-                        rows.map((row) => {
-                          const expected = assignedPoints(
-                            row.place ?? 0,
-                            row.isNew,
-                            roundCount,
-                            roundNumber,
-                          );
-                          const scale = pointsForPlace(row.place ?? 0);
-                          return (
-                            <tr
-                              key={`${row.bib}-${row.participantId}`}
-                              className={`border-t border-[var(--line)] ${row.dirty ? "bg-[var(--accent)]/8" : ""}`}
-                            >
-                              <td className="px-3 py-2 font-display text-base text-[var(--accent)]">
-                                {row.placeLabel || "—"}
-                              </td>
-                              <td className="px-3 py-2 font-mono">{row.number || row.bib}</td>
-                              <td className="px-3 py-2">
-                                <div className="font-medium text-[var(--ink)]">{row.name || "—"}</div>
-                                <div className="text-xs text-[var(--muted)]">
-                                  Dorsal {row.bib}
-                                  {row.city ? ` · ${row.city}` : ""}
+                    ) : rows.length === 0 ? (
+                      <tr>
+                        <td className="px-2 py-8 text-[var(--muted)]" colSpan={11}>
+                          No hay participantes en {contestName || "esta carrera"}.
+                        </td>
+                      </tr>
+                    ) : (
+                      rows.map((row) => {
+                        const expected = assignedPoints(
+                          row.place ?? 0,
+                          row.isNew,
+                          roundCount,
+                          roundNumber,
+                        );
+                        const scale = pointsForPlace(row.place ?? 0);
+                        return (
+                          <tr
+                            key={`${row.bib}-${row.participantId}`}
+                            className={`border-t border-[var(--line)] ${row.dirty ? "bg-[var(--accent)]/8" : ""}`}
+                          >
+                            <td className="px-2 py-2 font-display text-base text-[var(--accent)]">
+                              {row.placeLabel || "—"}
+                            </td>
+                            <td className="px-2 py-2 font-mono text-xs">{row.number || row.bib}</td>
+                            <td className="px-2 py-2">
+                              <div className="truncate font-medium text-[var(--ink)]">
+                                {row.name || "—"}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
+                                <span className="truncate">
+                                  {row.city || `Dorsal ${row.bib}`}
                                   {row.isNew && expected === 0 && scale > 0
-                                    ? " · no suma esta fecha"
+                                    ? " · no suma"
                                     : ""}
-                                </div>
-                              </td>
-                              <td className="px-3 py-2">
+                                </span>
+                                <span className="truncate 2xl:hidden">
+                                  {[row.bike, row.club].filter(Boolean).join(" · ") || null}
+                                </span>
                                 <button
                                   type="button"
-                                  className="text-xs text-[var(--accent)] underline-offset-2 hover:underline"
+                                  className="text-[var(--accent)] underline-offset-2 hover:underline"
                                   onClick={async () => {
                                     const photoData = await pickImage();
                                     if (photoData) await saveMedia(row, { photoData });
                                   }}
                                 >
-                                  {row.photoData ? "Cambiar" : "Subir"}
+                                  {row.photoData ? "Foto" : "Subir foto"}
                                 </button>
-                              </td>
-                              <td className="px-3 py-2">
-                                <div className="flex items-center gap-2">
-                                  <BrandMark brandId={row.brandId} logoData={row.logoData} size={22} />
-                                  <select
-                                    value={row.brandId || "otro"}
-                                    onChange={(event) =>
-                                      void saveMedia(row, { brandId: event.target.value })
-                                    }
-                                    className="max-w-28 rounded border border-[var(--line)] bg-[var(--bg)] px-1 py-1 text-xs"
-                                  >
-                                    {BRANDS.map((brand) => (
-                                      <option key={brand.id} value={brand.id}>
-                                        {brand.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <button
-                                    type="button"
-                                    className="text-xs text-[var(--muted)] hover:text-[var(--accent)]"
-                                    onClick={async () => {
-                                      const logoData = await pickImage();
-                                      if (logoData) await saveMedia(row, { logoData });
-                                    }}
-                                  >
-                                    Logo
-                                  </button>
-                                </div>
-                              </td>
-                              <td className="px-3 py-2">
-                                <label className="inline-flex items-center gap-2 text-xs text-[var(--muted)]">
-                                  <input
-                                    type="checkbox"
-                                    checked={row.isNew}
-                                    onChange={(event) => void toggleNuevo(row, event.target.checked)}
-                                  />
-                                  Nuevo
-                                </label>
-                              </td>
-                              <td className="px-3 py-2">{row.bike || "—"}</td>
-                              <td className="px-3 py-2">{row.club || "—"}</td>
-                              <td className="px-3 py-2 font-mono">{row.laps || "—"}</td>
-                              <td className="px-3 py-2 font-mono">
-                                {row.time || "—"}
-                                {row.gap ? (
-                                  <span className="ml-1 text-xs text-[var(--muted)]">{row.gap}</span>
-                                ) : null}
-                              </td>
-                              <td className="px-3 py-2">
-                                <input
-                                  inputMode="numeric"
-                                  value={row.draft}
-                                  onChange={(event) => updateDraft(row.bib, event.target.value)}
-                                  className="w-20 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-1 font-mono text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                                  aria-label={`Puntaje de ${row.name}`}
-                                />
-                              </td>
-                              <td className="px-3 py-2 font-mono text-[var(--muted)]">{expected}</td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                              </div>
+                            </td>
+                            <td className="px-2 py-2">
+                              <div className="flex max-w-[9.5rem] items-center gap-1">
+                                <BrandMark brandId={row.brandId} logoData={row.logoData} size={18} />
+                                <select
+                                  value={row.brandId || "otro"}
+                                  onChange={(event) =>
+                                    void saveMedia(row, { brandId: event.target.value })
+                                  }
+                                  className="min-w-0 flex-1 rounded border border-[var(--line)] bg-[var(--bg)] px-1 py-0.5 text-[11px]"
+                                  aria-label={`Marca de ${row.name}`}
+                                >
+                                  {BRANDS.map((brand) => (
+                                    <option key={brand.id} value={brand.id}>
+                                      {brand.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <button
+                                type="button"
+                                className="mt-1 text-[11px] text-[var(--muted)] hover:text-[var(--accent)]"
+                                onClick={async () => {
+                                  const logoData = await pickImage();
+                                  if (logoData) await saveMedia(row, { logoData });
+                                }}
+                              >
+                                Logo
+                              </button>
+                            </td>
+                            <td className="px-2 py-2 text-center">
+                              <input
+                                type="checkbox"
+                                checked={row.isNew}
+                                onChange={(event) => void toggleNuevo(row, event.target.checked)}
+                                aria-label={`Marcar ${row.name} como nuevo`}
+                              />
+                            </td>
+                            <td className="hidden max-w-[8rem] truncate px-2 py-2 2xl:table-cell">
+                              {row.bike || "—"}
+                            </td>
+                            <td className="hidden max-w-[7rem] truncate px-2 py-2 2xl:table-cell">
+                              {row.club || "—"}
+                            </td>
+                            <td className="px-2 py-2 font-mono text-xs">{row.laps || "—"}</td>
+                            <td className="whitespace-nowrap px-2 py-2 font-mono text-xs">
+                              <div>{row.time || "—"}</div>
+                              {row.gap ? (
+                                <div className="text-[10px] text-[var(--muted)]">{row.gap}</div>
+                              ) : null}
+                            </td>
+                            <td className="px-2 py-2">
+                              <input
+                                inputMode="numeric"
+                                value={row.draft}
+                                onChange={(event) => updateDraft(row.bib, event.target.value)}
+                                className="w-14 rounded-md border border-[var(--line)] bg-[var(--bg)] px-1.5 py-1 font-mono text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                                aria-label={`Puntaje de ${row.name}`}
+                              />
+                            </td>
+                            <td className="px-2 py-2 font-mono text-xs text-[var(--muted)]">
+                              {expected}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
 
               <p className="text-xs text-[var(--muted)]">
