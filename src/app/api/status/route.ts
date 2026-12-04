@@ -1,17 +1,18 @@
 import { defaultEventId } from "@/lib/event-id";
-import { errorJson, json, requireViewer } from "@/lib/auth";
+import { errorJson, json, requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   try {
     return json({
       defaultEventId: defaultEventId(),
       // Race Result es solo lectura; no pedimos ni exponemos API key.
       apiConfigured: false,
-      simulated: Boolean(identity.simulated),
+      role: user.role,
+      username: user.username,
     });
   } catch (error) {
     return errorJson(error instanceof Error ? error.message : "Error de estado", 500);

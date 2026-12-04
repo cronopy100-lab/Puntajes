@@ -1,11 +1,11 @@
-import { errorJson, json, requireViewer } from "@/lib/auth";
+import { errorJson, json, requireAdmin, requireUser } from "@/lib/auth";
 import { createModalityBlock, listModalityBlocks } from "@/lib/modalities";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   try {
     const blocks = await listModalityBlocks();
     return json({ blocks });
@@ -15,8 +15,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireAdmin(request);
+  if (user instanceof Response) return user;
   try {
     const body = (await request.json()) as {
       modality?: string;

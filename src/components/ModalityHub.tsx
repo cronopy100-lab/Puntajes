@@ -8,12 +8,19 @@ import {
   type ModalityBlock,
 } from "@/lib/modality-constants";
 import { DEFAULT_EVENT_URL } from "@/lib/event-id";
+import type { AppUser } from "@/lib/auth-types";
+import { SessionBar } from "@/components/SessionBar";
 
 export function ModalityHub({
   onOpen,
+  user,
+  onLogout,
 }: {
   onOpen: (block: ModalityBlock) => void;
+  user: AppUser;
+  onLogout: () => void;
 }) {
+  const isAdmin = user.role === "admin";
   const [blocks, setBlocks] = useState<ModalityBlock[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -98,17 +105,21 @@ export function ModalityHub({
     <div className="min-h-screen">
       <header className="border-b border-[var(--line)] bg-[var(--panel)]/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6 lg:max-w-[1400px] lg:gap-5 lg:px-8 lg:py-7">
-          <div className="max-w-3xl">
-            <p className="font-display text-xs uppercase tracking-[0.28em] text-[var(--accent)] lg:text-sm">
-              CRONOPY Paraguay
-            </p>
-            <h1 className="font-display text-3xl uppercase tracking-wide text-[var(--ink)] sm:text-4xl lg:text-5xl xl:text-6xl">
-              Puntajes
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] lg:text-lg">
-              Organizá campeonatos por modalidad. Cada bloque junta varias fechas de Race Result (solo
-              lectura) y acumula los puntajes por piloto y categoría.
-            </p>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl">
+              <p className="font-display text-xs uppercase tracking-[0.28em] text-[var(--accent)] lg:text-sm">
+                CRONOPY Paraguay
+              </p>
+              <h1 className="font-display text-3xl uppercase tracking-wide text-[var(--ink)] sm:text-4xl lg:text-5xl xl:text-6xl">
+                Puntajes
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] lg:text-lg">
+                {isAdmin
+                  ? "Organizá campeonatos por modalidad. Cada bloque junta varias fechas de Race Result (solo lectura) y acumula los puntajes por piloto y categoría."
+                  : "Consultá campeonatos por modalidad: standings, reportes y gráficos. Sin edición."}
+              </p>
+            </div>
+            <SessionBar user={user} onLogout={onLogout} />
           </div>
         </div>
       </header>
@@ -120,6 +131,7 @@ export function ModalityHub({
           </div>
         )}
 
+        {isAdmin && (
         <section className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 lg:p-6">
           <h2 className="font-display text-2xl uppercase tracking-wide text-[var(--ink)] lg:text-3xl">
             Nuevo bloque
@@ -180,15 +192,17 @@ export function ModalityHub({
             </button>
           </form>
         </section>
+        )}
 
-        <section className="mt-8 space-y-6">
+        <section className={`${isAdmin ? "mt-8" : ""} space-y-6`}>
           <div>
             <h2 className="font-display text-2xl uppercase tracking-wide text-[var(--ink)] lg:text-3xl">
               Bloques por modalidad
             </h2>
             <p className="mt-1 text-sm text-[var(--muted)] lg:text-base">
-              Abrí un bloque para cargar fechas, asignar escala, guardar puntajes y ver el acumulado del
-              campeonato.
+              {isAdmin
+                ? "Abrí un bloque para cargar fechas, asignar escala, guardar puntajes y ver el acumulado del campeonato."
+                : "Abrí un bloque para ver standings, reportes y gráficos del campeonato."}
             </p>
           </div>
 
@@ -235,13 +249,15 @@ export function ModalityHub({
                             >
                               Abrir
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => void removeBlock(block)}
-                              className="rounded-lg border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--ink)]"
-                            >
-                              Borrar
-                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => void removeBlock(block)}
+                                className="rounded-lg border border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--ink)]"
+                              >
+                                Borrar
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}

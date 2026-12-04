@@ -1,4 +1,4 @@
-import { errorJson, json, requireViewer } from "@/lib/auth";
+import { errorJson, json, requireAdmin } from "@/lib/auth";
 import { assertEventId } from "@/lib/event-id";
 import { saveRiderMedia } from "@/lib/scores";
 
@@ -18,8 +18,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ eventId: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireAdmin(request);
+  if (user instanceof Response) return user;
   try {
     await context.params.then(({ eventId }) => assertEventId(eventId));
     const body = (await request.json()) as Body;
