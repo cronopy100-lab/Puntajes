@@ -1,4 +1,4 @@
-import { errorJson, json, requireViewer } from "@/lib/auth";
+import { errorJson, json, requireUser } from "@/lib/auth";
 import { assertEventId } from "@/lib/event-id";
 import { getRanking } from "@/lib/scores";
 
@@ -8,8 +8,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ eventId: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   try {
     const { eventId } = await context.params;
     const url = new URL(request.url);

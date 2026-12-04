@@ -7,10 +7,11 @@ type Props = {
   logos: Record<string, string>;
   usedBrandIds: string[];
   busy?: boolean;
+  canEdit?: boolean;
   onUpload: (brandId: string) => Promise<void>;
 };
 
-export function BrandLogosPanel({ logos, usedBrandIds, busy, onUpload }: Props) {
+export function BrandLogosPanel({ logos, usedBrandIds, busy, canEdit = true, onUpload }: Props) {
   const used = new Set(usedBrandIds.filter(Boolean));
   const ordered = [
     ...BRANDS.filter((brand) => used.has(brand.id)),
@@ -24,8 +25,9 @@ export function BrandLogosPanel({ logos, usedBrandIds, busy, onUpload }: Props) 
           Logos de marca
         </h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
-          Cargá el logotipo una sola vez por marca de moto. Queda en esta app (no en Race Result) y
-          reaparece solo en podio y gráficos MXGP según la marca de cada piloto.
+          {canEdit
+            ? "Cargá el logotipo una sola vez por marca de moto. Queda en esta app (no en Race Result) y reaparece solo en podio y gráficos MXGP según la marca de cada piloto."
+            : "Logos de marca usados en podio y gráficos MXGP (solo lectura)."}
         </p>
       </div>
 
@@ -46,14 +48,16 @@ export function BrandLogosPanel({ logos, usedBrandIds, busy, onUpload }: Props) 
                   {inUse ? " · en esta carrera" : ""}
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={busy}
-                className="shrink-0 text-sm text-[var(--accent)] underline-offset-2 hover:underline disabled:opacity-50"
-                onClick={() => void onUpload(brand.id)}
-              >
-                {logoData ? "Reemplazar" : "Subir logo"}
-              </button>
+              {canEdit ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="shrink-0 text-sm text-[var(--accent)] underline-offset-2 hover:underline disabled:opacity-50"
+                  onClick={() => void onUpload(brand.id)}
+                >
+                  {logoData ? "Reemplazar" : "Subir logo"}
+                </button>
+              ) : null}
             </li>
           );
         })}

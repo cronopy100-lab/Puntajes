@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { BrandLogosPanel } from "@/components/BrandLogosPanel";
 import { BrandMark } from "@/components/BrandMark";
 import { ChampionshipStandings } from "@/components/ChampionshipStandings";
 import { GraphicsPanel } from "@/components/GraphicsPanel";
 import { ModalityHub } from "@/components/ModalityHub";
+import { SessionBar } from "@/components/SessionBar";
 import { BRANDS } from "@/lib/brands";
+import type { AppUser } from "@/lib/auth-types";
 import { DEFAULT_EVENT_ID, DEFAULT_EVENT_URL, parseEventRef } from "@/lib/event-id";
 import { defaultGraphics } from "@/lib/graphics";
 import { displayBlockTitle, type ModalityBlock } from "@/lib/modality-constants";
@@ -82,6 +84,7 @@ function RiderCard({
   row,
   expected,
   scale,
+  canEdit,
   onDraft,
   onToggleNuevo,
   onSaveMedia,
@@ -89,6 +92,7 @@ function RiderCard({
   row: DraftRow;
   expected: number;
   scale: number;
+  canEdit: boolean;
   onDraft: (bib: string, value: string) => void;
   onToggleNuevo: (row: DraftRow, isNew: boolean) => void;
   onSaveMedia: (
@@ -141,49 +145,69 @@ function RiderCard({
               <span className="mb-1 block text-xs uppercase tracking-[0.14em] text-[var(--muted)]">
                 Puntaje
               </span>
-              <input
-                inputMode="numeric"
-                value={row.draft}
-                onChange={(event) => onDraft(row.bib, event.target.value)}
-                className="w-20 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-2 font-mono text-base text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                aria-label={`Puntaje de ${row.name}`}
-              />
+              {canEdit ? (
+                <input
+                  inputMode="numeric"
+                  value={row.draft}
+                  onChange={(event) => onDraft(row.bib, event.target.value)}
+                  className="w-20 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-2 font-mono text-base text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  aria-label={`Puntaje de ${row.name}`}
+                />
+              ) : (
+                <div className="w-20 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-2 font-mono text-base text-[var(--ink)]">
+                  {row.draft || "—"}
+                </div>
+              )}
             </label>
             <div className="pb-2 font-mono text-sm text-[var(--muted)]">Escala {expected}</div>
-            <label className="ml-auto inline-flex items-center gap-2 pb-2 text-sm text-[var(--muted)]">
-              <input
-                type="checkbox"
-                className="h-4 w-4"
-                checked={row.isNew}
-                onChange={(event) => void onToggleNuevo(row, event.target.checked)}
-              />
-              Nuevo
-            </label>
+            {canEdit ? (
+              <label className="ml-auto inline-flex items-center gap-2 pb-2 text-sm text-[var(--muted)]">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={row.isNew}
+                  onChange={(event) => void onToggleNuevo(row, event.target.checked)}
+                />
+                Nuevo
+              </label>
+            ) : row.isNew ? (
+              <div className="ml-auto pb-2 text-sm text-[var(--muted)]">Nuevo</div>
+            ) : null}
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3">
-            <button
-              type="button"
-              className="text-sm text-[var(--accent)] underline-offset-2 hover:underline"
-              onClick={async () => {
-                const photoData = await pickImage();
-                if (photoData) await onSaveMedia(row, { photoData });
-              }}
-            >
-              {row.photoData ? "Cambiar foto del piloto" : "Subir foto del piloto"}
-            </button>
-            <select
-              value={row.brandId || "otro"}
-              onChange={(event) => void onSaveMedia(row, { brandId: event.target.value })}
-              className="rounded border border-[var(--line)] bg-[var(--bg)] px-2 py-1.5 text-sm"
-              aria-label={`Marca de ${row.name}`}
-            >
-              {BRANDS.map((brand) => (
-                <option key={brand.id} value={brand.id}>
-                  {brand.name}
-                </option>
-              ))}
-            </select>
+            {canEdit ? (
+              <button
+                type="button"
+                className="text-sm text-[var(--accent)] underline-offset-2 hover:underline"
+                onClick={async () => {
+                  const photoData = await pickImage();
+                  if (photoData) await onSaveMedia(row, { photoData });
+                }}
+              >
+                {row.photoData ? "Cambiar foto del piloto" : "Subir foto del piloto"}
+              </button>
+            ) : row.photoData ? (
+              <span className="text-sm text-[var(--muted)]">Foto cargada</span>
+            ) : null}
+            {canEdit ? (
+              <select
+                value={row.brandId || "otro"}
+                onChange={(event) => void onSaveMedia(row, { brandId: event.target.value })}
+                className="rounded border border-[var(--line)] bg-[var(--bg)] px-2 py-1.5 text-sm"
+                aria-label={`Marca de ${row.name}`}
+              >
+                {BRANDS.map((brand) => (
+                  <option key={brand.id} value={brand.id}>
+                    {brand.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-sm text-[var(--muted)]">
+                {BRANDS.find((brand) => brand.id === row.brandId)?.name || "Sin marca"}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -191,7 +215,14 @@ function RiderCard({
   );
 }
 
-export function PuntajesApp() {
+export function PuntajesApp({
+  user,
+  onLogout,
+}: {
+  user: AppUser;
+  onLogout: () => void;
+}) {
+  const isAdmin = user.role === "admin";
   const [activeBlock, setActiveBlock] = useState<ModalityBlock | null>(null);
   const [eventInput, setEventInput] = useState(DEFAULT_EVENT_URL);
   const [eventId, setEventId] = useState(DEFAULT_EVENT_ID);
@@ -204,7 +235,6 @@ export function PuntajesApp() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [simulated, setSimulated] = useState(false);
   const [graphics, setGraphics] = useState<GraphicSettings>(() => defaultGraphics("", "", null));
   const [standingsTick, setStandingsTick] = useState(0);
   const [logoByBrand, setLogoByBrand] = useState<Record<string, string>>({});
@@ -276,18 +306,6 @@ export function PuntajesApp() {
     [applyRows, blockId],
   );
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const response = await fetch("/api/status", { cache: "no-store" });
-        const body = (await response.json()) as { simulated?: boolean };
-        if (response.ok) setSimulated(Boolean(body.simulated));
-      } catch {
-        /* ignore */
-      }
-    })();
-  }, []);
-
   function openBlock(block: ModalityBlock) {
     setActiveBlock(block);
     setEventInput(`https://my.raceresult.com/${block.eventId}/`);
@@ -308,6 +326,10 @@ export function PuntajesApp() {
   }
 
   async function openEvent(raw: string) {
+    if (!isAdmin) {
+      setError("Solo el administrador puede sumar fechas.");
+      return;
+    }
     const id = parseEventRef(raw);
     if (!id) {
       setError("Pegá una URL my.raceresult.com/438079/ o el ID numérico del evento.");
@@ -339,16 +361,18 @@ export function PuntajesApp() {
     if (!activeBlock) return;
     setEventInput(`https://my.raceresult.com/${id}/`);
     setEventId(id);
-    try {
-      const response = await fetch(`/api/blocks/${activeBlock.id}/events`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ eventRef: id, setCurrent: true }),
-      });
-      const body = (await response.json()) as { block?: ModalityBlock; error?: string };
-      if (response.ok && body.block) setActiveBlock(body.block);
-    } catch {
-      /* keep local selection */
+    if (isAdmin) {
+      try {
+        const response = await fetch(`/api/blocks/${activeBlock.id}/events`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ eventRef: id, setCurrent: true }),
+        });
+        const body = (await response.json()) as { block?: ModalityBlock; error?: string };
+        if (response.ok && body.block) setActiveBlock(body.block);
+      } catch {
+        /* keep local selection */
+      }
     }
     void load(id);
   }
@@ -381,7 +405,7 @@ export function PuntajesApp() {
   }
 
   if (!activeBlock) {
-    return <ModalityHub onOpen={openBlock} />;
+    return <ModalityHub onOpen={openBlock} user={user} onLogout={onLogout} />;
   }
 
   function updateDraft(bib: string, value: string) {
@@ -626,7 +650,7 @@ export function PuntajesApp() {
                 >
                   {item.label?.trim() || `Fecha ${index + 1}`} · {item.eventId}
                 </button>
-                {blockEvents.length > 1 && (
+                {isAdmin && blockEvents.length > 1 && (
                   <button
                     type="button"
                     onClick={() => void removeBlockEvent(item.eventId)}
@@ -679,30 +703,34 @@ export function PuntajesApp() {
         </label>
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:gap-3">
-          <button
-            type="button"
-            onClick={applyScale}
-            disabled={loading || rows.length === 0}
-            className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2.5 text-sm text-[var(--ink)] hover:border-[var(--accent)] lg:text-base"
-          >
-            Asignar escala
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={applyScale}
+              disabled={loading || rows.length === 0}
+              className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2.5 text-sm text-[var(--ink)] hover:border-[var(--accent)] lg:text-base"
+            >
+              Asignar escala
+            </button>
+          )}
           <button
             type="button"
             onClick={() => eventId && load(eventId, contestId)}
             disabled={loading}
             className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2.5 text-sm text-[var(--ink)] hover:border-[var(--accent)] lg:text-base"
           >
-            Sincronizar
+            Actualizar
           </button>
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={saving || loading || dirtyCount === 0}
-            className="col-span-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 font-display text-sm uppercase tracking-wider text-[#1a1206] disabled:opacity-40 sm:col-span-1 lg:text-base"
-          >
-            {saving ? "Guardando…" : `Guardar${dirtyCount ? ` (${dirtyCount})` : ""}`}
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={saving || loading || dirtyCount === 0}
+              className="col-span-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 font-display text-sm uppercase tracking-wider text-[#1a1206] disabled:opacity-40 sm:col-span-1 lg:text-base"
+            >
+              {saving ? "Guardando…" : `Guardar${dirtyCount ? ` (${dirtyCount})` : ""}`}
+            </button>
+          )}
         </div>
       </div>
   );
@@ -727,45 +755,47 @@ export function PuntajesApp() {
                 {displayBlockTitle(activeBlock)}
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] lg:text-lg">
-                Cargá cada fecha del campeonato desde{" "}
-                <span className="text-[var(--ink)]">my.raceresult.com</span>. Race Result es solo
-                lectura; los puntos se guardan acá y se acumulan por piloto y categoría.
+                {isAdmin
+                  ? "Cargá cada fecha del campeonato desde my.raceresult.com. Race Result es solo lectura; los puntos se guardan acá y se acumulan por piloto y categoría."
+                  : "Consultá fechas, standings, reportes y gráficos. Race Result es solo lectura."}
               </p>
             </div>
-            <div className="text-xs leading-relaxed text-[var(--muted)] lg:text-right lg:text-sm">
-              <p>Última sync: {formatSync(data?.lastSync ?? null)}</p>
-              <p>
-                Race Result solo lectura
-                {simulated ? " · visor simulado" : ""}
-              </p>
+            <div className="flex flex-col gap-3 lg:items-end">
+              <SessionBar user={user} onLogout={onLogout} />
+              <div className="text-xs leading-relaxed text-[var(--muted)] lg:text-right lg:text-sm">
+                <p>Última sync: {formatSync(data?.lastSync ?? null)}</p>
+                <p>Race Result solo lectura</p>
+              </div>
             </div>
           </div>
 
-          <form
-            className="flex flex-col gap-2 lg:max-w-3xl lg:flex-row lg:gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              openEvent(eventInput);
-            }}
-          >
-            <label className="sr-only" htmlFor="event-ref">
-              Evento Race Result
-            </label>
-            <input
-              id="event-ref"
-              value={eventInput}
-              onChange={(event) => setEventInput(event.target.value)}
-              placeholder="https://my.raceresult.com/438079/ o 438079"
-              className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none ring-[var(--accent)] placeholder:text-[var(--muted)] focus:ring-2 lg:py-3 lg:text-base"
-            />
-            <button
-              type="submit"
-              className="rounded-lg bg-[var(--accent)] px-5 py-2.5 font-display text-sm uppercase tracking-wider text-[#1a1206] hover:bg-[var(--accent-2)] lg:px-6 lg:py-3 lg:text-base"
-              disabled={loading}
+          {isAdmin && (
+            <form
+              className="flex flex-col gap-2 lg:max-w-3xl lg:flex-row lg:gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void openEvent(eventInput);
+              }}
             >
-              Cargar / sumar fecha
-            </button>
-          </form>
+              <label className="sr-only" htmlFor="event-ref">
+                Evento Race Result
+              </label>
+              <input
+                id="event-ref"
+                value={eventInput}
+                onChange={(event) => setEventInput(event.target.value)}
+                placeholder="https://my.raceresult.com/438079/ o 438079"
+                className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none ring-[var(--accent)] placeholder:text-[var(--muted)] focus:ring-2 lg:py-3 lg:text-base"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-[var(--accent)] px-5 py-2.5 font-display text-sm uppercase tracking-wider text-[#1a1206] hover:bg-[var(--accent-2)] lg:px-6 lg:py-3 lg:text-base"
+                disabled={loading}
+              >
+                Cargar / sumar fecha
+              </button>
+            </form>
+          )}
         </div>
       </header>
 
@@ -813,42 +843,55 @@ export function PuntajesApp() {
             </p>
             <p className="mt-3 text-sm text-[var(--muted)]">Escala: {SCALE_LEGEND}</p>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm">
-                <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
-                  Fechas del campeonato (N)
-                </span>
-                <input
-                  inputMode="numeric"
-                  value={roundCountInput}
-                  onChange={(event) => setRoundCountInput(event.target.value)}
-                  placeholder="ej. 10"
-                  className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                />
-              </label>
-              <label className="block text-sm">
-                <span className="mb-1 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
-                  Esta fecha
-                </span>
-                <input
-                  inputMode="numeric"
-                  value={roundNumberInput}
-                  onChange={(event) => setRoundNumberInput(event.target.value)}
-                  placeholder="ej. 8"
-                  className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                />
-              </label>
-              <div className="sm:col-span-2">
-                <button
-                  type="button"
-                  onClick={() => void saveRules()}
-                  disabled={saving || loading}
-                  className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--ink)] hover:border-[var(--accent)]"
-                >
-                  Guardar reglamento
-                </button>
+            {isAdmin ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
+                    Fechas del campeonato (N)
+                  </span>
+                  <input
+                    inputMode="numeric"
+                    value={roundCountInput}
+                    onChange={(event) => setRoundCountInput(event.target.value)}
+                    placeholder="ej. 10"
+                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
+                    Esta fecha
+                  </span>
+                  <input
+                    inputMode="numeric"
+                    value={roundNumberInput}
+                    onChange={(event) => setRoundNumberInput(event.target.value)}
+                    placeholder="ej. 8"
+                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  />
+                </label>
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    onClick={() => void saveRules()}
+                    disabled={saving || loading}
+                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--ink)] hover:border-[var(--accent)]"
+                  >
+                    Guardar reglamento
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 text-sm text-[var(--muted)]">
+                <p>
+                  Fechas del campeonato:{" "}
+                  <span className="font-mono text-[var(--ink)]">{roundCountInput || "—"}</span>
+                </p>
+                <p>
+                  Esta fecha:{" "}
+                  <span className="font-mono text-[var(--ink)]">{roundNumberInput || "—"}</span>
+                </p>
+              </div>
+            )}
             <p className="mt-2 text-xs text-[var(--muted)]">{newRiderRuleLegend(roundCount)}</p>
           </section>
 
@@ -871,6 +914,7 @@ export function PuntajesApp() {
                     row={row}
                     expected={expected}
                     scale={scale}
+                    canEdit={isAdmin}
                     onDraft={updateDraft}
                     onToggleNuevo={toggleNuevo}
                     onSaveMedia={saveMedia}
@@ -881,10 +925,9 @@ export function PuntajesApp() {
           )}
 
           <p className="text-xs text-[var(--muted)]">
-            Posición y tiempos salen de Race Result y no se editan. Marcá «Nuevo» para que el piloto no
-            sume después de las primeras N−4 fechas. Asignar escala aplica el puesto y esa regla. La
-            foto del piloto y el logo de marca (sección abajo) se reutilizan en el podio 1–5 y gráficos
-            MXGP.
+            {isAdmin
+              ? "Posición y tiempos salen de Race Result y no se editan. Marcá «Nuevo» para que el piloto no sume después de las primeras N−4 fechas. Asignar escala aplica el puesto y esa regla. La foto del piloto y el logo de marca (sección abajo) se reutilizan en el podio 1–5 y gráficos MXGP."
+              : "Vista de consulta: posición, tiempos y puntajes guardados. Podés exportar y compartir gráficos; no hay edición."}
           </p>
         </div>
         )}
@@ -927,40 +970,53 @@ export function PuntajesApp() {
                   Escala: {SCALE_LEGEND}
                 </p>
 
-                <div className="mt-5 space-y-4">
-                  <label className="block text-base">
-                    <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
-                      Fechas del campeonato (N)
-                    </span>
-                    <input
-                      inputMode="numeric"
-                      value={roundCountInput}
-                      onChange={(event) => setRoundCountInput(event.target.value)}
-                      placeholder="ej. 10"
-                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-base outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                    />
-                  </label>
-                  <label className="block text-base">
-                    <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
-                      Esta fecha
-                    </span>
-                    <input
-                      inputMode="numeric"
-                      value={roundNumberInput}
-                      onChange={(event) => setRoundNumberInput(event.target.value)}
-                      placeholder="ej. 8"
-                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-base outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => void saveRules()}
-                    disabled={saving || loading}
-                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-base text-[var(--ink)] hover:border-[var(--accent)]"
-                  >
-                    Guardar reglamento
-                  </button>
-                </div>
+                {isAdmin ? (
+                  <div className="mt-5 space-y-4">
+                    <label className="block text-base">
+                      <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
+                        Fechas del campeonato (N)
+                      </span>
+                      <input
+                        inputMode="numeric"
+                        value={roundCountInput}
+                        onChange={(event) => setRoundCountInput(event.target.value)}
+                        placeholder="ej. 10"
+                        className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-base outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                      />
+                    </label>
+                    <label className="block text-base">
+                      <span className="mb-1.5 block text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
+                        Esta fecha
+                      </span>
+                      <input
+                        inputMode="numeric"
+                        value={roundNumberInput}
+                        onChange={(event) => setRoundNumberInput(event.target.value)}
+                        placeholder="ej. 8"
+                        className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-base outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void saveRules()}
+                      disabled={saving || loading}
+                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 py-2.5 text-base text-[var(--ink)] hover:border-[var(--accent)]"
+                    >
+                      Guardar reglamento
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-5 space-y-2 text-sm text-[var(--muted)]">
+                    <p>
+                      Fechas del campeonato:{" "}
+                      <span className="font-mono text-[var(--ink)]">{roundCountInput || "—"}</span>
+                    </p>
+                    <p>
+                      Esta fecha:{" "}
+                      <span className="font-mono text-[var(--ink)]">{roundNumberInput || "—"}</span>
+                    </p>
+                  </div>
+                )}
                 <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">{newRiderRuleLegend(roundCount)}</p>
               </section>
             </aside>
@@ -1048,56 +1104,72 @@ export function PuntajesApp() {
                                 <span className="truncate">
                                   {[row.bike, row.club].filter(Boolean).join(" · ") || null}
                                 </span>
-                                <button
-                                  type="button"
-                                  className="text-[var(--accent)] underline-offset-2 hover:underline"
-                                  onClick={async () => {
-                                    const photoData = await pickImage();
-                                    if (photoData) await saveMedia(row, { photoData });
-                                  }}
-                                >
-                                  {row.photoData ? "Cambiar foto" : "Subir foto"}
-                                </button>
+                                {isAdmin ? (
+                                  <button
+                                    type="button"
+                                    className="text-[var(--accent)] underline-offset-2 hover:underline"
+                                    onClick={async () => {
+                                      const photoData = await pickImage();
+                                      if (photoData) await saveMedia(row, { photoData });
+                                    }}
+                                  >
+                                    {row.photoData ? "Cambiar foto" : "Subir foto"}
+                                  </button>
+                                ) : null}
                               </div>
                             </td>
                             <td className="px-2.5 py-3">
-                              <input
-                                inputMode="numeric"
-                                value={row.draft}
-                                onChange={(event) => updateDraft(row.bib, event.target.value)}
-                                className="w-16 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                                aria-label={`Puntaje de ${row.name}`}
-                              />
+                              {isAdmin ? (
+                                <input
+                                  inputMode="numeric"
+                                  value={row.draft}
+                                  onChange={(event) => updateDraft(row.bib, event.target.value)}
+                                  className="w-16 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                                  aria-label={`Puntaje de ${row.name}`}
+                                />
+                              ) : (
+                                <span className="font-mono text-base">{row.draft || "—"}</span>
+                              )}
                             </td>
                             <td className="px-2.5 py-3 font-mono text-sm text-[var(--muted)]">
                               {expected}
                             </td>
                             <td className="px-2.5 py-3 text-center">
-                              <input
-                                type="checkbox"
-                                className="h-4 w-4"
-                                checked={row.isNew}
-                                onChange={(event) => void toggleNuevo(row, event.target.checked)}
-                                aria-label={`Marcar ${row.name} como nuevo`}
-                              />
+                              {isAdmin ? (
+                                <input
+                                  type="checkbox"
+                                  className="h-4 w-4"
+                                  checked={row.isNew}
+                                  onChange={(event) => void toggleNuevo(row, event.target.checked)}
+                                  aria-label={`Marcar ${row.name} como nuevo`}
+                                />
+                              ) : (
+                                <span className="text-sm text-[var(--muted)]">{row.isNew ? "Sí" : "—"}</span>
+                              )}
                             </td>
                             <td className="px-2.5 py-3">
                               <div className="flex min-w-0 items-center gap-1.5">
                                 <BrandMark brandId={row.brandId} logoData={row.logoData} size={20} />
-                                <select
-                                  value={row.brandId || "otro"}
-                                  onChange={(event) =>
-                                    void saveMedia(row, { brandId: event.target.value })
-                                  }
-                                  className="min-w-0 flex-1 rounded border border-[var(--line)] bg-[var(--bg)] px-1 py-1 text-xs"
-                                  aria-label={`Marca de ${row.name}`}
-                                >
-                                  {BRANDS.map((brand) => (
-                                    <option key={brand.id} value={brand.id}>
-                                      {brand.name}
-                                    </option>
-                                  ))}
-                                </select>
+                                {isAdmin ? (
+                                  <select
+                                    value={row.brandId || "otro"}
+                                    onChange={(event) =>
+                                      void saveMedia(row, { brandId: event.target.value })
+                                    }
+                                    className="min-w-0 flex-1 rounded border border-[var(--line)] bg-[var(--bg)] px-1 py-1 text-xs"
+                                    aria-label={`Marca de ${row.name}`}
+                                  >
+                                    {BRANDS.map((brand) => (
+                                      <option key={brand.id} value={brand.id}>
+                                        {brand.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <span className="truncate text-xs text-[var(--muted)]">
+                                    {BRANDS.find((brand) => brand.id === row.brandId)?.name || "—"}
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="px-2.5 py-3 font-mono text-sm">{row.laps || "—"}</td>
@@ -1110,10 +1182,9 @@ export function PuntajesApp() {
               </div>
 
               <p className="text-sm leading-relaxed text-[var(--muted)]">
-                Posición y tiempos salen de Race Result y no se editan. Marcá «Nuevo» para que el piloto
-                no sume después de las primeras N−4 fechas. Asignar escala aplica el puesto y esa regla.
-                Subí la foto una vez por piloto; el logo una vez por marca (sección abajo). Se reutilizan
-                en el podio 1–5 y gráficos MXGP.
+                {isAdmin
+                  ? "Posición y tiempos salen de Race Result y no se editan. Marcá «Nuevo» para que el piloto no sume después de las primeras N−4 fechas. Asignar escala aplica el puesto y esa regla. Subí la foto una vez por piloto; el logo una vez por marca (sección abajo). Se reutilizan en el podio 1–5 y gráficos MXGP."
+                  : "Vista de consulta: posición, tiempos y puntajes guardados. Podés exportar y compartir gráficos; no hay edición."}
               </p>
             </div>
           </div>
@@ -1125,6 +1196,7 @@ export function PuntajesApp() {
             logos={logoByBrand}
             usedBrandIds={usedBrandIds}
             busy={mediaBusy || loading || !eventId}
+            canEdit={isAdmin}
             onUpload={uploadBrandLogo}
           />
         </div>
@@ -1134,6 +1206,7 @@ export function PuntajesApp() {
           contestName={contestName}
           rows={rows}
           graphics={graphics}
+          canEdit={isAdmin}
           onChange={setGraphics}
         />
       </main>

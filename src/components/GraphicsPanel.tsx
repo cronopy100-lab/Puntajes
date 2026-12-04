@@ -51,12 +51,14 @@ export function GraphicsPanel({
   contestName,
   rows,
   graphics,
+  canEdit = true,
   onChange,
 }: {
   eventId: string;
   contestName: string;
   rows: Row[];
   graphics: GraphicSettings;
+  canEdit?: boolean;
   onChange: (next: GraphicSettings) => void;
 }) {
   const podiumRef = useRef<HTMLDivElement>(null);
@@ -231,9 +233,11 @@ export function GraphicsPanel({
 
   const actions = (
     <div className="flex flex-wrap gap-2 lg:gap-3">
-      <button type="button" onClick={() => void saveDesign()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3.5 py-2.5 text-sm hover:border-[var(--accent)] lg:text-base">
-        Guardar diseño
-      </button>
+      {canEdit && (
+        <button type="button" onClick={() => void saveDesign()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3.5 py-2.5 text-sm hover:border-[var(--accent)] lg:text-base">
+          Guardar diseño
+        </button>
+      )}
       <button type="button" onClick={() => void exportPng()} disabled={busy} className="rounded-lg border border-[var(--line)] px-3.5 py-2.5 text-sm hover:border-[var(--accent)] lg:text-base">
         PNG
       </button>

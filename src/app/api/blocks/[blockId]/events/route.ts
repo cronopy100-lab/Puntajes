@@ -1,4 +1,4 @@
-import { errorJson, json, requireViewer } from "@/lib/auth";
+import { errorJson, json, requireAdmin, requireUser } from "@/lib/auth";
 import { addEventToBlock, listBlockEvents, removeEventFromBlock } from "@/lib/modalities";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +14,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ blockId: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   try {
     const { blockId } = await context.params;
     const events = await listBlockEvents(assertBlockId(blockId));
@@ -29,8 +29,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ blockId: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireAdmin(request);
+  if (user instanceof Response) return user;
   try {
     const { blockId } = await context.params;
     const body = (await request.json()) as {
@@ -57,8 +57,8 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ blockId: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireAdmin(request);
+  if (user instanceof Response) return user;
   try {
     const { blockId } = await context.params;
     const url = new URL(request.url);

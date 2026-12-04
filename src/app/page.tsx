@@ -1,5 +1,5 @@
-import { PuntajesApp } from "@/components/PuntajesApp";
+import { AuthGate } from "@/components/AuthGate";
 
 export default function Home() {
-  return <PuntajesApp />;
+  return <AuthGate />;
 }

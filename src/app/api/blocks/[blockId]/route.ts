@@ -1,4 +1,4 @@
-import { errorJson, json, requireViewer } from "@/lib/auth";
+import { errorJson, json, requireAdmin, requireUser } from "@/lib/auth";
 import {
   deleteModalityBlock,
   getModalityBlock,
@@ -18,8 +18,8 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ blockId: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   try {
     const { blockId } = await context.params;
     const block = await getModalityBlock(assertBlockId(blockId));
@@ -34,8 +34,8 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ blockId: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireAdmin(request);
+  if (user instanceof Response) return user;
   try {
     const { blockId } = await context.params;
     const body = (await request.json()) as {
@@ -54,8 +54,8 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ blockId: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) return identity;
+  const user = await requireAdmin(request);
+  if (user instanceof Response) return user;
   try {
     const { blockId } = await context.params;
     await deleteModalityBlock(assertBlockId(blockId));
