@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #10140f;
+  --panel: #181e16;
+  --ink: #f4efe4;
+  --muted: #b7b09f;
+  --line: #2c3528;
+  --accent: #e8a317;
+  --accent-2: #f2c056;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-sans), "Figtree", sans-serif;
+  --font-display: var(--font-display), "Barlow Condensed", sans-serif;
+}
+
+html,
+body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, #3a2a10 0%, transparent 55%),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans), sans-serif;
+  min-height: 100%;
+}
+
+.font-display {
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+}
