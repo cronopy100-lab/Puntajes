@@ -498,16 +498,37 @@ export async function saveScores(options: {
     writeError = "Sin RACERESULT_API_KEY: se guarda una capa local. La clasificación sigue saliendo de Race Result.";
   }
 
+  const key = contestKey(contestName, contestId);
+  const nameByBib = new Map(
+    options.rows
+      .filter((row) => row.bib && row.name?.trim())
+      .map((row) => [row.bib, row.name!.trim()] as const),
+  );
   for (const row of valid) {
+    const displayName = nameByBib.get(row.bib) ?? null;
     await sql(
-      `insert into score_overlay (event_id, contest_id, bib, participant_id, points, write_status, updated_at)
-       values ($1, $2, $3, $4, $5, $6, now())
+      `insert into score_overlay (
+         event_id, contest_id, bib, participant_id, points, write_status,
+         display_name, contest_key, updated_at
+       )
+       values ($1, $2, $3, $4, $5, $6, $7, $8, now())
        on conflict (event_id, contest_id, bib) do update set
          participant_id = excluded.participant_id,
          points = excluded.points,
          write_status = excluded.write_status,
+         display_name = coalesce(excluded.display_name, score_overlay.display_name),
+         contest_key = coalesce(excluded.contest_key, score_overlay.contest_key),
          updated_at = now()`,
-      [options.eventId, contestId, row.bib, row.participantId, row.points, writeMode],
+      [
+        options.eventId,
+        contestId,
+        row.bib,
+        row.participantId,
+        row.points,
+        writeMode,
+        displayName,
+        key,
+      ],
     );
   }
   await saveEventSettings(options.eventId, settings?.event_name || options.eventId, pointsField);

@@ -106,8 +106,8 @@ export function ModalityHub({
               Puntajes
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] lg:text-lg">
-              Organizá campeonatos por modalidad. Cada bloque apunta a un evento de Race Result (solo
-              lectura); los puntajes del campeonato se editan acá.
+              Organizá campeonatos por modalidad. Cada bloque junta varias fechas de Race Result (solo
+              lectura) y acumula los puntajes por piloto y categoría.
             </p>
           </div>
         </div>
@@ -125,7 +125,8 @@ export function ModalityHub({
             Nuevo bloque
           </h2>
           <p className="mt-1 text-sm text-[var(--muted)] lg:text-base">
-            Elegí la modalidad y pegá el evento de my.raceresult.com.
+            Elegí la modalidad y pegá la primera fecha de my.raceresult.com. Después podés sumar más
+            fechas dentro del bloque.
           </p>
 
           <form className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1fr)_auto] lg:items-end" onSubmit={createBlock}>
@@ -186,7 +187,8 @@ export function ModalityHub({
               Bloques por modalidad
             </h2>
             <p className="mt-1 text-sm text-[var(--muted)] lg:text-base">
-              Abrí un bloque para cargar categorías, asignar escala y guardar puntajes.
+              Abrí un bloque para cargar fechas, asignar escala, guardar puntajes y ver el acumulado del
+              campeonato.
             </p>
           </div>
 
@@ -217,10 +219,12 @@ export function ModalityHub({
                               {displayBlockTitle(block)}
                             </p>
                             <p className="mt-1 font-mono text-sm text-[var(--muted)]">
-                              Evento {block.eventId}
+                              {(block.events?.length ?? 1) > 1
+                                ? `${block.events?.length} fechas · actual ${block.eventId}`
+                                : `Evento ${block.eventId}`}
                             </p>
                             <p className="mt-1 text-xs text-[var(--muted)] lg:text-sm">
-                              Race Result solo lectura
+                              Race Result solo lectura · acumulado por categoría
                             </p>
                           </div>
                           <div className="mt-auto flex flex-wrap gap-2">

@@ -9,6 +9,14 @@ export const MODALITIES = [
 
 export type Modality = (typeof MODALITIES)[number];
 
+export type ModalityBlockEvent = {
+  blockId: string;
+  eventId: string;
+  label: string | null;
+  sortOrder: number;
+  createdAt: string;
+};
+
 export type ModalityBlock = {
   id: string;
   modality: Modality;
@@ -17,6 +25,7 @@ export type ModalityBlock = {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
+  events?: ModalityBlockEvent[];
 };
 
 export function isModality(value: string): value is Modality {
