@@ -25,7 +25,16 @@ import type {
   WriteMode,
 } from "./types";
 
-const CHAMPIONSHIP_ID = "default";
+export const DEFAULT_CHAMPIONSHIP_ID = "default";
+
+function normalizeChampionshipId(value?: string | null): string {
+  const id = (value || "").trim();
+  if (!id) return DEFAULT_CHAMPIONSHIP_ID;
+  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
+    throw new Error("Bloque de campeonato inválido.");
+  }
+  return id;
+}
 
 type OverlayRow = {
   bib: string;
@@ -84,20 +93,23 @@ export async function saveEventSettings(
   );
 }
 
-async function getRoundCount(): Promise<number | null> {
-  const rows = await sql<ChampRow>("select round_count from championship_settings where id = $1", [
-    CHAMPIONSHIP_ID,
-  ]);
+async function getRoundCount(championshipId = DEFAULT_CHAMPIONSHIP_ID): Promise<number | null> {
+  const id = normalizeChampionshipId(championshipId);
+  const rows = await sql<ChampRow>("select round_count from championship_settings where id = $1", [id]);
   const value = rows[0]?.round_count;
   return value == null ? null : Number(value);
 }
 
-export async function setChampionshipRoundCount(roundCount: number | null) {
+export async function setChampionshipRoundCount(
+  roundCount: number | null,
+  championshipId = DEFAULT_CHAMPIONSHIP_ID,
+) {
+  const id = normalizeChampionshipId(championshipId);
   await sql(
     `insert into championship_settings (id, round_count, updated_at)
      values ($1, $2, now())
      on conflict (id) do update set round_count = excluded.round_count, updated_at = now()`,
-    [CHAMPIONSHIP_ID, roundCount],
+    [id, roundCount],
   );
 }
 
@@ -113,11 +125,16 @@ export async function setEventRoundNumber(eventId: string, roundNumber: number |
   );
 }
 
-async function loadNewRiders(contestName: string, contestId: string): Promise<Set<string>> {
+async function loadNewRiders(
+  contestName: string,
+  contestId: string,
+  championshipId = DEFAULT_CHAMPIONSHIP_ID,
+): Promise<Set<string>> {
+  const champ = normalizeChampionshipId(championshipId);
   const key = contestKey(contestName, contestId);
   const rows = await sql<NewRiderRow>(
     "select rider_key, is_new from new_riders where championship_id = $1 and contest_key = $2 and is_new = true",
-    [CHAMPIONSHIP_ID, key],
+    [champ, key],
   );
   return new Set(rows.map((row) => row.rider_key));
 }
@@ -127,7 +144,9 @@ export async function setRiderNew(options: {
   contestId: string;
   name: string;
   isNew: boolean;
+  championshipId?: string;
 }) {
+  const champ = normalizeChampionshipId(options.championshipId);
   const key = contestKey(options.contestName, options.contestId);
   const rider = riderKey(options.name);
   if (!rider) return;
@@ -138,7 +157,7 @@ export async function setRiderNew(options: {
        display_name = excluded.display_name,
        is_new = excluded.is_new,
        updated_at = now()`,
-    [CHAMPIONSHIP_ID, key, rider, options.name, options.isNew],
+    [champ, key, rider, options.name, options.isNew],
   );
 }
 
@@ -207,11 +226,16 @@ function mergePoints(
   });
 }
 
-async function loadMedia(contestName: string, contestId: string): Promise<Map<string, MediaRow>> {
+async function loadMedia(
+  contestName: string,
+  contestId: string,
+  championshipId = DEFAULT_CHAMPIONSHIP_ID,
+): Promise<Map<string, MediaRow>> {
+  const champ = normalizeChampionshipId(championshipId);
   const key = contestKey(contestName, contestId);
   const rows = await sql<MediaRow>(
     "select rider_key, photo_data, brand_id, logo_data from rider_media where championship_id = $1 and contest_key = $2",
-    [CHAMPIONSHIP_ID, key],
+    [champ, key],
   );
   return new Map(rows.map((row) => [row.rider_key, row]));
 }
@@ -263,7 +287,9 @@ export async function saveRiderMedia(options: {
   photoData?: string | null;
   brandId?: string | null;
   logoData?: string | null;
+  championshipId?: string;
 }) {
+  const champ = normalizeChampionshipId(options.championshipId);
   const rider = riderKey(options.name);
   if (!rider) throw new Error("Nombre de piloto inválido.");
   if (!/^\d{1,8}$/.test(options.contestId)) throw new Error("Carrera inválida.");
@@ -281,16 +307,21 @@ export async function saveRiderMedia(options: {
        brand_id = coalesce(excluded.brand_id, rider_media.brand_id),
        logo_data = coalesce(excluded.logo_data, rider_media.logo_data),
        updated_at = now()`,
-    [CHAMPIONSHIP_ID, key, rider, photo ?? null, brand, logo ?? null],
+    [champ, key, rider, photo ?? null, brand, logo ?? null],
   );
 }
 
-export async function getRanking(eventId: string, contestId?: string): Promise<RankingResponse> {
+export async function getRanking(
+  eventId: string,
+  contestId?: string,
+  championshipId?: string,
+): Promise<RankingResponse> {
+  const champ = normalizeChampionshipId(championshipId);
   const loaded = await loadPublishedEvent(eventId);
   const settings = await getEventSettings(eventId);
   const preferred = settings?.points_field ?? null;
   const pointsField = hasApiKey() ? await detectPointsField(eventId, preferred) : preferred;
-  const roundCount = await getRoundCount();
+  const roundCount = await getRoundCount(champ);
   const rule = championshipRule(roundCount, settings?.round_number ?? null, loaded.eventName);
   if (loaded.eventName) {
     await saveEventSettings(eventId, loaded.eventName, pointsField, rule.inferredRound ? rule.roundNumber : undefined);
@@ -305,8 +336,8 @@ export async function getRanking(eventId: string, contestId?: string): Promise<R
   const liveRows = loaded.rowsByContest[chosen] ?? [];
   const fromApi = pointsField ? await readPointsFromEventApi(eventId, pointsField) : new Map<string, number>();
   const overlay = await loadOverlay(eventId, chosen);
-  const nuevos = await loadNewRiders(contestName, chosen);
-  const media = await loadMedia(contestName, chosen);
+  const nuevos = await loadNewRiders(contestName, chosen, champ);
+  const media = await loadMedia(contestName, chosen, champ);
   const rows = mergePoints(liveRows, fromApi, overlay, nuevos, media, rule);
   const graphics = await loadGraphics(
     eventId,
@@ -337,6 +368,7 @@ export async function getRanking(eventId: string, contestId?: string): Promise<R
     overlayCount: overlay.size,
     championship: rule,
     graphics,
+    blockId: champ === DEFAULT_CHAMPIONSHIP_ID ? null : champ,
   };
 }
 
@@ -347,14 +379,16 @@ export async function saveChampionship(options: {
   roundNumber?: number | null;
   contestId?: string;
   contestName?: string;
+  championshipId?: string;
   nuevos?: Array<{ name: string; isNew: boolean }>;
 }) {
+  const champ = normalizeChampionshipId(options.championshipId);
   if (options.roundCount !== undefined) {
     const n = options.roundCount;
     if (n != null && (!Number.isInteger(n) || n < 1 || n > 40)) {
       throw new Error("La cantidad de fechas debe ser un entero entre 1 y 40.");
     }
-    await setChampionshipRoundCount(n);
+    await setChampionshipRoundCount(n, champ);
   }
   if (options.roundNumber !== undefined) {
     const n = options.roundNumber;
@@ -373,6 +407,7 @@ export async function saveChampionship(options: {
         contestName: options.contestName || options.contestId,
         name: rider.name,
         isNew: rider.isNew,
+        championshipId: champ,
       });
     }
   }
@@ -385,8 +420,10 @@ export async function saveScores(options: {
   field?: string | null;
   roundCount?: number | null;
   roundNumber?: number | null;
+  championshipId?: string;
   rows: Array<{ bib: string; participantId?: string; name?: string; points: number | null; isNew?: boolean }>;
 }): Promise<SaveResult> {
+  const champ = normalizeChampionshipId(options.championshipId);
   const contestId = options.contestId.trim();
   if (!/^\d{1,8}$/.test(contestId)) {
     return {
@@ -405,23 +442,25 @@ export async function saveScores(options: {
       eventId: options.eventId,
       roundCount: options.roundCount,
       roundNumber: options.roundNumber,
+      championshipId: champ,
     });
   }
 
   const settings = await getEventSettings(options.eventId);
-  const roundCount = options.roundCount !== undefined ? options.roundCount : await getRoundCount();
+  const roundCount = options.roundCount !== undefined ? options.roundCount : await getRoundCount(champ);
   const roundNumber = options.roundNumber !== undefined ? options.roundNumber : settings?.round_number ?? null;
   const contestName = options.contestName || contestId;
-  const nuevos = await loadNewRiders(contestName, contestId);
+  const nuevos = await loadNewRiders(contestName, contestId, champ);
 
   if (options.rows.some((row) => row.isNew !== undefined)) {
-    for (const row of options.rows) {
+    for (const row of options.rows.slice(0, 2000)) {
       if (!row.name || row.isNew === undefined) continue;
       await setRiderNew({
         contestId,
         contestName,
         name: row.name,
         isNew: row.isNew,
+        championshipId: champ,
       });
       if (row.isNew) nuevos.add(riderKey(row.name));
       else nuevos.delete(riderKey(row.name));

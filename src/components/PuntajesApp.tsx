@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { GraphicsPanel } from "@/components/GraphicsPanel";
+import { ModalityHub } from "@/components/ModalityHub";
 import { BRANDS } from "@/lib/brands";
 import { DEFAULT_EVENT_ID, DEFAULT_EVENT_URL, parseEventRef } from "@/lib/event-id";
 import { defaultGraphics } from "@/lib/graphics";
+import { displayBlockTitle, type ModalityBlock } from "@/lib/modality-constants";
 import {
   SCALE_LEGEND,
   assignedPoints,
@@ -203,6 +205,7 @@ function RiderCard({
 }
 
 export function PuntajesApp() {
+  const [activeBlock, setActiveBlock] = useState<ModalityBlock | null>(null);
   const [eventInput, setEventInput] = useState(DEFAULT_EVENT_URL);
   const [eventId, setEventId] = useState(DEFAULT_EVENT_ID);
   const [contestId, setContestId] = useState<string>("");
@@ -217,6 +220,7 @@ export function PuntajesApp() {
   const [simulated, setSimulated] = useState(false);
   const [graphics, setGraphics] = useState<GraphicSettings>(() => defaultGraphics("", "", null));
   const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const blockId = activeBlock?.id ?? null;
 
   const dirtyCount = useMemo(() => rows.filter((row) => row.dirty).length, [rows]);
   const roundCount = parseOptionalInt(roundCountInput);
@@ -240,12 +244,16 @@ export function PuntajesApp() {
   }, []);
 
   const load = useCallback(
-    async (id: string, contest?: string, keepNotice?: string) => {
+    async (id: string, contest?: string, keepNotice?: string, championshipBlockId?: string | null) => {
       setLoading(true);
       setError(null);
       if (!keepNotice) setNotice(null);
       try {
-        const query = contest ? `?contest=${encodeURIComponent(contest)}` : "";
+        const params = new URLSearchParams();
+        if (contest) params.set("contest", contest);
+        const champ = championshipBlockId === undefined ? blockId : championshipBlockId;
+        if (champ) params.set("block", champ);
+        const query = params.toString() ? `?${params.toString()}` : "";
         const response = await fetch(`/api/events/${id}/ranking${query}`, { cache: "no-store" });
         const body = (await response.json()) as RankingResponse & { error?: string };
         if (!response.ok) throw new Error(body.error || "No se pudo cargar el evento");
@@ -263,39 +271,67 @@ export function PuntajesApp() {
         setLoading(false);
       }
     },
-    [applyRows],
+    [applyRows, blockId],
   );
 
   useEffect(() => {
     void (async () => {
       try {
         const response = await fetch("/api/status", { cache: "no-store" });
-        const body = (await response.json()) as {
-          defaultEventId?: string;
-          simulated?: boolean;
-        };
-        if (response.ok) {
-          setSimulated(Boolean(body.simulated));
-          const id = body.defaultEventId || DEFAULT_EVENT_ID;
-          setEventInput(`https://my.raceresult.com/${id}/`);
-          await load(id);
-          return;
-        }
+        const body = (await response.json()) as { simulated?: boolean };
+        if (response.ok) setSimulated(Boolean(body.simulated));
       } catch {
-        /* fall through */
+        /* ignore */
       }
-      await load(DEFAULT_EVENT_ID);
     })();
-  }, [load]);
+  }, []);
 
-  function openEvent(raw: string) {
+  function openBlock(block: ModalityBlock) {
+    setActiveBlock(block);
+    setEventInput(`https://my.raceresult.com/${block.eventId}/`);
+    setEventId(block.eventId);
+    setData(null);
+    setRows([]);
+    setError(null);
+    setNotice(null);
+    void load(block.eventId, undefined, undefined, block.id);
+  }
+
+  function backToModalities() {
+    setActiveBlock(null);
+    setData(null);
+    setRows([]);
+    setError(null);
+    setNotice(null);
+  }
+
+  async function openEvent(raw: string) {
     const id = parseEventRef(raw);
     if (!id) {
       setError("Pegá una URL my.raceresult.com/438079/ o el ID numérico del evento.");
       return;
     }
     setEventInput(`https://my.raceresult.com/${id}/`);
+    if (activeBlock && activeBlock.eventId !== id) {
+      try {
+        const response = await fetch(`/api/blocks/${activeBlock.id}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ eventRef: id }),
+        });
+        const body = (await response.json()) as { block?: ModalityBlock; error?: string };
+        if (!response.ok || !body.block) throw new Error(body.error || "No se pudo actualizar el bloque");
+        setActiveBlock(body.block);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Error al actualizar el bloque");
+        return;
+      }
+    }
     void load(id);
+  }
+
+  if (!activeBlock) {
+    return <ModalityHub onOpen={openBlock} />;
   }
 
   function updateDraft(bib: string, value: string) {
@@ -340,6 +376,7 @@ export function PuntajesApp() {
           roundNumber,
           contestId,
           contestName,
+          blockId,
         }),
       });
       const body = (await response.json()) as { error?: string };
@@ -365,6 +402,7 @@ export function PuntajesApp() {
         body: JSON.stringify({
           contestId,
           contestName,
+          blockId,
           nuevos: [{ name: row.name, isNew }],
         }),
       });
@@ -396,6 +434,7 @@ export function PuntajesApp() {
         body: JSON.stringify({
           contestId,
           contestName,
+          blockId,
           name: row.name,
           ...patch,
         }),
@@ -419,6 +458,7 @@ export function PuntajesApp() {
         field: data.pointsField,
         roundCount,
         roundNumber,
+        blockId,
         rows: rows.map((row) => ({
           bib: row.bib,
           participantId: row.participantId,
@@ -502,16 +542,23 @@ export function PuntajesApp() {
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6 lg:max-w-[1400px] lg:gap-5 lg:px-8 lg:py-7">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
             <div className="max-w-2xl lg:max-w-3xl">
+              <button
+                type="button"
+                onClick={backToModalities}
+                className="mb-2 text-sm text-[var(--accent)] underline-offset-2 hover:underline lg:text-base"
+              >
+                ← Modalidades
+              </button>
               <p className="font-display text-xs uppercase tracking-[0.28em] text-[var(--accent)] lg:text-sm">
-                CRONOPY Paraguay
+                {activeBlock.modality}
               </p>
               <h1 className="font-display text-3xl uppercase tracking-wide text-[var(--ink)] sm:text-4xl lg:text-5xl xl:text-6xl">
-                Puntajes
+                {displayBlockTitle(activeBlock)}
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] lg:text-lg">
                 Actualizá los puntos de las competencias publicadas en{" "}
                 <span className="text-[var(--ink)]">my.raceresult.com</span>. La clasificación vive en Race
-                Result; el campeonato se edita acá.
+                Result; el campeonato de este bloque se edita acá.
               </p>
             </div>
             <div className="text-xs leading-relaxed text-[var(--muted)] lg:text-right lg:text-sm">
