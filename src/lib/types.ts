@@ -84,3 +84,31 @@ export type SaveResult = {
   error: string | null;
   lastSync: string;
 };
+
+export type StandingEventColumn = {
+  eventId: string;
+  label: string;
+  roundNumber: number | null;
+};
+
+export type StandingRider = {
+  place: number;
+  riderKey: string;
+  name: string;
+  total: number;
+  byEvent: Record<string, number | null>;
+};
+
+export type ContestStandings = {
+  contestKey: string;
+  contestName: string;
+  riders: StandingRider[];
+};
+
+export type BlockStandings = {
+  blockId: string;
+  modality: string;
+  title: string;
+  events: StandingEventColumn[];
+  contests: ContestStandings[];
+};

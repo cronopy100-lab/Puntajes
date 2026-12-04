@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
+import { ChampionshipStandings } from "@/components/ChampionshipStandings";
 import { GraphicsPanel } from "@/components/GraphicsPanel";
 import { ModalityHub } from "@/components/ModalityHub";
 import { BRANDS } from "@/lib/brands";
@@ -219,8 +220,10 @@ export function PuntajesApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [simulated, setSimulated] = useState(false);
   const [graphics, setGraphics] = useState<GraphicSettings>(() => defaultGraphics("", "", null));
+  const [standingsTick, setStandingsTick] = useState(0);
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const blockId = activeBlock?.id ?? null;
+  const blockEvents = activeBlock?.events ?? [];
 
   const dirtyCount = useMemo(() => rows.filter((row) => row.dirty).length, [rows]);
   const roundCount = parseOptionalInt(roundCountInput);
@@ -312,22 +315,70 @@ export function PuntajesApp() {
       return;
     }
     setEventInput(`https://my.raceresult.com/${id}/`);
-    if (activeBlock && activeBlock.eventId !== id) {
+    if (activeBlock) {
       try {
-        const response = await fetch(`/api/blocks/${activeBlock.id}`, {
-          method: "PATCH",
+        const response = await fetch(`/api/blocks/${activeBlock.id}/events`, {
+          method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ eventRef: id }),
+          body: JSON.stringify({ eventRef: id, setCurrent: true }),
         });
         const body = (await response.json()) as { block?: ModalityBlock; error?: string };
-        if (!response.ok || !body.block) throw new Error(body.error || "No se pudo actualizar el bloque");
+        if (!response.ok || !body.block) {
+          throw new Error(body.error || "No se pudo agregar la fecha al bloque");
+        }
         setActiveBlock(body.block);
+        setStandingsTick((value) => value + 1);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Error al actualizar el bloque");
         return;
       }
     }
     void load(id);
+  }
+
+  async function selectBlockEvent(id: string) {
+    if (!activeBlock) return;
+    setEventInput(`https://my.raceresult.com/${id}/`);
+    setEventId(id);
+    try {
+      const response = await fetch(`/api/blocks/${activeBlock.id}/events`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ eventRef: id, setCurrent: true }),
+      });
+      const body = (await response.json()) as { block?: ModalityBlock; error?: string };
+      if (response.ok && body.block) setActiveBlock(body.block);
+    } catch {
+      /* keep local selection */
+    }
+    void load(id);
+  }
+
+  async function removeBlockEvent(id: string) {
+    if (!activeBlock) return;
+    if ((activeBlock.events?.length ?? 0) <= 1) {
+      setError("El bloque necesita al menos una fecha.");
+      return;
+    }
+    const ok = window.confirm(
+      `¿Quitar el evento ${id} de este bloque? Los puntajes guardados no se borran.`,
+    );
+    if (!ok) return;
+    try {
+      const response = await fetch(
+        `/api/blocks/${activeBlock.id}/events?eventId=${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+      );
+      const body = (await response.json()) as { block?: ModalityBlock; error?: string };
+      if (!response.ok || !body.block) throw new Error(body.error || "No se pudo quitar la fecha");
+      setActiveBlock(body.block);
+      setStandingsTick((value) => value + 1);
+      const nextId = body.block.eventId;
+      setEventInput(`https://my.raceresult.com/${nextId}/`);
+      void load(nextId, undefined, undefined, body.block.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error al quitar la fecha");
+    }
   }
 
   if (!activeBlock) {
@@ -477,12 +528,72 @@ export function PuntajesApp() {
         throw new Error(body.error || body.message || "No se pudo guardar");
       }
       await load(data.eventId, data.contestId, body.message);
+      setStandingsTick((value) => value + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar");
     } finally {
       setSaving(false);
     }
   }
+
+  const fechasPanel = (
+    <section className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 lg:p-5">
+      <h2 className="font-display text-xl uppercase tracking-wide text-[var(--ink)] lg:text-2xl">
+        Fechas del bloque
+      </h2>
+      <p className="mt-1 text-sm text-[var(--muted)] lg:text-base">
+        Cada evento que cargues se suma al campeonato. El acumulado junta los puntos de todas estas
+        fechas por categoría.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {blockEvents.length === 0 ? (
+          <p className="text-sm text-[var(--muted)]">Sin fechas todavía.</p>
+        ) : (
+          blockEvents.map((item, index) => {
+            const active = item.eventId === eventId;
+            return (
+              <div
+                key={item.eventId}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 ${
+                  active
+                    ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]"
+                    : "border-[var(--line)] text-[var(--muted)]"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => void selectBlockEvent(item.eventId)}
+                  className="font-mono text-sm hover:text-[var(--ink)]"
+                  title={`Abrir evento ${item.eventId}`}
+                >
+                  {item.label?.trim() || `Fecha ${index + 1}`} · {item.eventId}
+                </button>
+                {blockEvents.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => void removeBlockEvent(item.eventId)}
+                    className="ml-1 rounded px-1 text-xs text-[var(--muted)] hover:text-red-200"
+                    aria-label={`Quitar evento ${item.eventId}`}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </section>
+  );
+
+  const standingsPanel =
+    blockId && contestName ? (
+      <ChampionshipStandings
+        blockId={blockId}
+        contestName={contestName}
+        refreshKey={standingsTick}
+      />
+    ) : null;
 
   const toolbar = (
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
@@ -556,9 +667,9 @@ export function PuntajesApp() {
                 {displayBlockTitle(activeBlock)}
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] lg:text-lg">
-                Actualizá los puntos de las competencias publicadas en{" "}
-                <span className="text-[var(--ink)]">my.raceresult.com</span>. La clasificación vive en Race
-                Result; el campeonato de este bloque se edita acá.
+                Cargá cada fecha del campeonato desde{" "}
+                <span className="text-[var(--ink)]">my.raceresult.com</span>. Race Result es solo
+                lectura; los puntos se guardan acá y se acumulan por piloto y categoría.
               </p>
             </div>
             <div className="text-xs leading-relaxed text-[var(--muted)] lg:text-right lg:text-sm">
@@ -592,7 +703,7 @@ export function PuntajesApp() {
               className="rounded-lg bg-[var(--accent)] px-5 py-2.5 font-display text-sm uppercase tracking-wider text-[#1a1206] hover:bg-[var(--accent-2)] lg:px-6 lg:py-3 lg:text-base"
               disabled={loading}
             >
-              Cargar evento
+              Cargar / sumar fecha
             </button>
           </form>
         </div>
@@ -613,6 +724,8 @@ export function PuntajesApp() {
         {/* Compact single-column: phone + tablet (<1024px) */}
         {!isDesktop && (
         <div className="space-y-5">
+          {fechasPanel}
+          {standingsPanel}
           <section className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4">
             <h2 className="font-display text-2xl uppercase tracking-wide text-[var(--ink)]">
               {data?.eventName || "Evento"}
@@ -717,7 +830,9 @@ export function PuntajesApp() {
 
         {/* Wide multi-column: laptop / desktop ≥1024px */}
         {isDesktop && (
-        <div>
+        <div className="space-y-5">
+          {fechasPanel}
+          {standingsPanel}
           <div className="grid grid-cols-[minmax(250px,280px)_minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] xl:gap-7">
             <aside className="space-y-5">
               <section className="sticky top-4 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 xl:p-6">
