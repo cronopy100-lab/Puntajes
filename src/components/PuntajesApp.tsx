@@ -34,16 +34,11 @@ function formatSync(iso: string | null): string {
   }
 }
 
-function writeLabel(mode: RankingResponse["writeMode"], field: string | null) {
-  if (mode === "raceresult") {
-    return field
-      ? `Los puntajes se escriben en Race Result (campo ${field}).`
-      : "Los puntajes se escriben en Race Result.";
-  }
+function writeLabel(mode: RankingResponse["writeMode"]) {
   if (mode === "sample") {
     return "Datos de muestra: no hay conexión a Race Result. Los puntajes quedan solo en esta app.";
   }
-  return "Clasificación de Race Result (solo lectura). Los puntajes del campeonato se guardan en esta app.";
+  return "Race Result es solo lectura. Los puntajes del campeonato se guardan en esta app.";
 }
 
 function parseOptionalInt(value: string): number | null {
@@ -592,6 +587,8 @@ export function PuntajesApp() {
         blockId={blockId}
         contestName={contestName}
         refreshKey={standingsTick}
+        mediaRows={rows}
+        seedGraphics={graphics}
       />
     ) : null;
 
@@ -749,7 +746,7 @@ export function PuntajesApp() {
               {data?.eventOver ? " · evento cerrado" : ""}
             </p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              {writeLabel(data?.writeMode ?? "overlay", data?.pointsField ?? null)}
+              {writeLabel(data?.writeMode ?? "overlay")}
             </p>
             <p className="mt-3 text-sm text-[var(--muted)]">Escala: {SCALE_LEGEND}</p>
 
@@ -860,7 +857,7 @@ export function PuntajesApp() {
                   {data?.eventOver ? " · evento cerrado" : ""}
                 </p>
                 <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">
-                  {writeLabel(data?.writeMode ?? "overlay", data?.pointsField ?? null)}
+                  {writeLabel(data?.writeMode ?? "overlay")}
                 </p>
                 <p className="mt-5 border-t border-[var(--line)] pt-4 text-sm leading-relaxed text-[var(--muted)]">
                   Escala: {SCALE_LEGEND}
