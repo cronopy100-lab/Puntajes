@@ -257,10 +257,12 @@ export function GraphicsPanel({
     <section className="mt-8 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 lg:mt-10 lg:p-6">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between lg:mb-6 lg:gap-4">
         <div>
-          <h3 className="font-display text-2xl uppercase tracking-wide lg:text-3xl">Gráficos MXGP</h3>
+          <h3 className="font-display text-2xl uppercase tracking-wide lg:text-3xl">
+            Gráficos MXGP de esta fecha
+          </h3>
           <p className="mt-1 text-sm leading-relaxed text-[var(--muted)] lg:text-base">
-            Podio y clasificación para PDF o redes. Colores, título y fecha se editan acá. Foto y logo van
-            por piloto.
+            Podio y clasificación de la fecha cargada, para PDF o redes. El acumulado del campeonato
+            tiene su propio gráfico arriba. Colores, título y fecha se editan acá.
           </p>
         </div>
         {actions}

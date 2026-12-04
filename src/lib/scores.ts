@@ -12,7 +12,6 @@ import {
   hasApiKey,
   loadPublishedEvent,
   readPointsFromEventApi,
-  writePoints,
 } from "./raceresult";
 import { guessBrandId } from "./brands";
 import { defaultGraphics, isImageDataUrl, normalizeGraphics } from "./graphics";
@@ -344,9 +343,8 @@ export async function getRanking(
     defaultGraphics(loaded.eventName, contestName, rule.roundNumber),
   );
 
-  let writeMode: WriteMode = "overlay";
-  if (loaded.sample && !hasApiKey()) writeMode = "sample";
-  else if (hasApiKey()) writeMode = "raceresult";
+  // Race Result es solo lectura: nunca escribimos de vuelta.
+  const writeMode: WriteMode = loaded.sample ? "sample" : "overlay";
 
   return {
     eventId,
@@ -361,7 +359,7 @@ export async function getRanking(
     sample: loaded.sample,
     writeMode,
     pointsField,
-    apiConfigured: hasApiKey(),
+    apiConfigured: false,
     error: loaded.error,
     contestId: chosen,
     rows,
@@ -467,10 +465,7 @@ export async function saveScores(options: {
     }
   }
 
-  const pointsField = await detectPointsField(
-    options.eventId,
-    options.field?.trim() || settings?.points_field || "Puntaje",
-  );
+  const pointsField = options.field?.trim() || settings?.points_field || "Puntaje";
   const valid = options.rows
     .filter((row) => /^\d{1,8}$/.test(row.bib) && row.points != null && Number.isFinite(row.points))
     .slice(0, 2000)
@@ -484,19 +479,8 @@ export async function saveScores(options: {
       };
     });
 
-  let writeMode: WriteMode = "overlay";
-  let writeError: string | null = null;
-  if (hasApiKey() && pointsField) {
-    const written = await writePoints({
-      eventId: options.eventId,
-      field: pointsField,
-      rows: valid,
-    });
-    if (written.ok) writeMode = "raceresult";
-    else writeError = written.error;
-  } else if (!hasApiKey()) {
-    writeError = "Sin RACERESULT_API_KEY: se guarda una capa local. La clasificación sigue saliendo de Race Result.";
-  }
+  // Race Result es solo lectura: los puntajes del campeonato viven en esta app.
+  const writeMode: WriteMode = "overlay";
 
   const key = contestKey(contestName, contestId);
   const nameByBib = new Map(
@@ -538,10 +522,7 @@ export async function saveScores(options: {
     return isNew && newRiderBlocked(roundCount, roundNumber);
   }).length;
   const saved = valid.length;
-  let message =
-    writeMode === "raceresult"
-      ? `Se escribieron ${saved} puntajes en Race Result (campo ${pointsField}).`
-      : `Se guardaron ${saved} puntajes en la capa local.${writeError ? ` ${writeError}` : ""}`;
+  let message = `Se guardaron ${saved} puntajes en esta app (Race Result solo lectura).`;
   if (blockedCount > 0) {
     const last = roundCount == null ? 0 : newRiderLastScoringRound(roundCount);
     message += ` ${blockedCount} piloto(s) nuevo(s) en 0: solo suman hasta la ${last}.ª fecha.`;
@@ -553,7 +534,7 @@ export async function saveScores(options: {
     pointsField,
     saved,
     message,
-    error: writeMode === "raceresult" ? null : writeError,
+    error: null,
     lastSync: new Date().toISOString(),
   };
 }

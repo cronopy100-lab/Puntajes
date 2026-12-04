@@ -1,6 +1,5 @@
 import { defaultEventId } from "@/lib/event-id";
 import { errorJson, json, requireViewer } from "@/lib/auth";
-import { hasApiKey } from "@/lib/raceresult";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +9,8 @@ export async function GET(request: Request) {
   try {
     return json({
       defaultEventId: defaultEventId(),
-      apiConfigured: hasApiKey(),
+      // Race Result es solo lectura; no pedimos ni exponemos API key.
+      apiConfigured: false,
       simulated: Boolean(identity.simulated),
     });
   } catch (error) {
